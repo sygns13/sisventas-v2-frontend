@@ -33,6 +33,7 @@ export default defineConfig(
     rules: {
       '@typescript-eslint/no-explicit-any': 'error', // FE-R1
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      '@typescript-eslint/unbound-method': ['error', { ignoreStatic: true }], // Validators.required
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
     },
   },

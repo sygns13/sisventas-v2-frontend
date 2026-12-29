@@ -1,5 +1,118 @@
-// Los tokens del diseño (--sv-*) y el preset propio de PrimeNG llegan en 14-frontend T3.
+// Tokens del diseño v2 (14-frontend design §2; 00-evaluacion/frontend.md §10). Única fuente de colores y fuentes:
+// el preset de PrimeNG (app/ui/preset.ts) y los componentes solo usan estas variables.
+
+// @fontsource-variable 6.0.1, subconjunto latino (OFL: public/licencias). Sin CDN.
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('./fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: light;
+
+  --sv-primary: #0e5a6b;
+  --sv-primary-hover: #083c48;
+  --sv-primary-fuerte: #0e4a5a;
+  --sv-primary-suave: #e3eff2;
+  --sv-accent: #e07a3f;
+
+  --sv-bg: #f4f5f3;
+  --sv-surface: #ffffff;
+  --sv-border: #e1e4e0;
+  --sv-border-suave: #eceeeb;
+  --sv-border-boton: #c9cec9;
+  // El diseño usa #c9cec9 en los campos (1.6:1); WCAG 1.4.11 pide 3:1 (R557)
+  --sv-border-campo: #858c86;
+  --sv-radius: 14px;
+  --sv-radius-control: 10px;
+
+  --sv-texto: #15191c;
+  --sv-texto-2: #3d444b;
+  --sv-texto-3: #5a6168;
+  --sv-peligro: #9b1c1c;
+
+  --sv-sidebar-bg: #10262c;
+  --sv-sidebar-fg: #e8eef0;
+  --sv-sidebar-enlace: #d3dee1;
+  --sv-sidebar-tenue: #a9bcc2;
+  --sv-sidebar-grupo: #8fa6ad;
+  --sv-sidebar-activo: #1f4650;
+  --sv-sidebar-borde: #23434b;
+
+  --sv-chip-ok-bg: #e1f0e6;
+  --sv-chip-ok-fg: #1b5e34;
+  --sv-chip-advertencia-bg: #fcefd2;
+  --sv-chip-advertencia-fg: #7a4a00;
+  --sv-chip-error-bg: #fae1de;
+  --sv-chip-error-fg: #9b1c1c;
+  --sv-chip-descuento-bg: #fcebdd;
+  --sv-chip-descuento-fg: #8a3a0f;
+  --sv-chip-proceso-bg: #ece6f6;
+  --sv-chip-proceso-fg: #4b2e83;
+  --sv-chip-neutro-bg: #eceef0;
+  --sv-chip-neutro-fg: #3d444b;
+
+  --sv-font-texto: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sv-font-titulo: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --sv-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  background: var(--sv-bg);
+  color: var(--sv-texto);
+  font-family: var(--sv-font-texto);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--sv-font-titulo);
+}
+
+h1 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+a {
+  color: var(--sv-primary);
+
+  &:hover {
+    color: var(--sv-primary-hover);
+  }
+}
+
+// sv-campo marca el control con error; también los que PrimeNG no ve como inválidos
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--sv-peligro);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sv-primary);
+  outline-offset: 2px;
 }
