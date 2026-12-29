@@ -5,6 +5,7 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { firstValueFrom, TimeoutError } from 'rxjs';
 import { CONFIGURACION } from '../config/configuracion';
 import { Navegador } from '../navegador';
+import { AlmacenFlujo } from './almacen-flujo';
 import { leerClaims } from './claims';
 
 export interface EmpresaDelUsuario {
@@ -33,6 +34,7 @@ const REINTENTO_MS = 10_000;
 @Injectable({ providedIn: 'root' })
 export class Sesion {
   private readonly oidc = inject(OidcSecurityService);
+  private readonly almacen = inject(AlmacenFlujo);
   private readonly http = inject(HttpClient);
   private readonly ubicacion = inject(Location);
   private readonly navegador = inject(Navegador);
@@ -89,9 +91,12 @@ export class Sesion {
       return;
     }
     const vuelta = parametros.has('state') && parametros.has('code');
+    // El canje no pide solo el discovery, que se perdió con la recarga
+    if (vuelta) await firstValueFrom(this.oidc.preloadAuthWellKnownDocument());
     // Un state desconocido (volver atrás en el navegador) rechaza checkAuth: se ingresa de nuevo
     const resultado = vuelta ? await firstValueFrom(this.oidc.checkAuth()).catch(() => null) : null;
     if (!resultado?.isAuthenticated) {
+      this.almacen.clear(); // un state sirve una sola vez
       if (vuelta && sessionStorage.getItem(FALLO)) {
         sessionStorage.removeItem(FALLO);
         throw new Error('Keycloak autenticó al usuario, pero el SPA rechazó la respuesta');
@@ -100,6 +105,7 @@ export class Sesion {
       await this.ingresar(vuelta ? '/' : url);
       return;
     }
+    this.almacen.terminar();
     sessionStorage.removeItem(FALLO);
     this.aplicar(resultado.accessToken);
     this.ubicacion.replaceState(tomar(RETORNO) ?? '/');

@@ -15,13 +15,18 @@ Requiere Node 24, `task`, `gitleaks` y Docker. `npm ci --ignore-scripts` (sin sc
 - `task lint`, `npm run formato:corregir`, `task build`.
 - `task humo` — construye la imagen y corre Playwright, axe y Lighthouse contra ella (`compose.humo.yaml`, `127.0.0.1:58080`), sin el stack. La primera vez: `npx playwright install chromium`.
 - `task visual` — componentes de `/_ui`: capturas y axe en el contenedor de Playwright (también lo corre `task humo`). Tras un cambio visual a propósito: `task visual -- --update-snapshots=all`, y revisar `e2e/capturas/`. En Windows, Playwright directo no compara capturas.
-- `task up` — imagen al stack ya levantado; todo junto: `task up:frontend` en `../plataforma`. `task e2e -- -g '<título>'` — e2e contra `https://app.sisventas.localhost`.
+- `task up` — imagen al stack ya levantado; todo junto: `task up:frontend` en `../plataforma`. `task e2e -- -g '<título>'` — e2e contra `https://app.sisventas.localhost`, con login real (`stack.spec.ts`): antes, la semilla (`task -d ../identidad k6 -- semilla.js`) y el router con las operaciones de este repo. Crea y borra la empresa sintética A en `organizacion`.
 - `npm run contratos:sync -- vX.Y.Z` y `npm run codegen` — subir de versión los contratos y regenerar los clientes.
 - `npm start` — `ng serve` con `docker/local/config.json`. Keycloak solo acepta `https://app.<dominio>` (R123): el login se prueba por Traefik.
 
 ## Arquitectura
 
-- `src/app/core/` (configuración; en T4, auth, interceptores, Apollo y permisos), `shell/` (menú, páginas de sistema), `ui/`, `features/<area>/` con rutas diferidas, `graphql/` (operaciones). *Standalone*, *zoneless*, `strict`, `OnPush`.
+- `src/app/core/` (configuración, `sesion/`, `contexto/`, `http/`, `graphql/`, `guardas.ts`), `shell/` (menú, páginas de sistema), `ui/`, `features/<area>/` con rutas diferidas, `graphql/` (operaciones). *Standalone*, *zoneless*, `strict`, `OnPush`.
+- **Sesión** (`core/sesion/`): `Sesion` completa el login antes de la primera navegación y expone `claims`, `estado` y `empresaId`. Tokens solo en memoria; en `sessionStorage`, el flujo PKCE en curso, la ruta de retorno y la empresa (R565, R566). Cambiar de empresa o que cambie en otra pestaña recarga la página: así no queda caché de la anterior. `renovar()` es única y automática solo con actividad (rige la inactividad máxima del IdP).
+- **Acceso**: una ruta declara `permiso` y `modulo` en su `data` (`Acceso`); `conAcceso` muestra 403 o "Módulo no habilitado" sin cambiar la URL. En pantallas, `Permisos.puede()` y `Contexto.tieneModulo()`. La matriz es `contratos/permisos/roles.v1.json`. `Contexto.establecimiento()` puede ser null: la pantalla que lo necesita bloquea la acción (R569).
+- **Comandos REST**: el token va solo a `/api` y `/graphql` de este origen; todo POST lleva `Idempotency-Key`, pero la pantalla que permite reintentar pasa la suya (`nuevaClave()`, una por intento). Modificar: `conVersion()`. Los errores llegan como `ErrorApi`; `atenderRechazo()` cubre 412 (versión), 422 y el resto.
+- **GraphQL**: `Apollo` de apollo-angular. En producción viaja solo el hash; en `ng serve`, el documento. Suscripciones por `graphql-ws/client` (la raíz del paquete arrastra código de servidor); tras `Suscripciones.reconectado`, volver a consultar.
+- **Pruebas**: `src/app/pruebas/sesion-falsa.ts` para unitarias; `e2e/idp-simulado.ts` para la imagen y `/_ui` sin stack (R567).
 - **`ui/`** (sistema de diseño): los colores y fuentes salen solo de las variables `--sv-*` de `src/styles.scss`; `preset.ts` las lleva a PrimeNG. Un componente compartido nuevo se agrega a `/_ui` (`src/app/desarrollo/`, solo en el build de desarrollo) con su captura.
   - Formularios: *reactive forms* tipados; cada control dentro de `<sv-campo>` (etiqueta, ayuda, errores y ARIA). Un 422 se reparte con `aplicarProblema()`.
   - Importes y cantidades: `<sv-campo-numerico>`, `svImporte` y `restarDecimales`; texto decimal, nunca `number`. Un control inválido conserva lo escrito: comprobar `valid` antes de calcular con él.

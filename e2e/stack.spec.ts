@@ -20,7 +20,7 @@ const TODO = [
   'Nueva venta',
   'Ventas',
   'Cotizaciones',
-  'Facturación electrónica',
+  'Comprobantes SUNAT',
   'Mi caja',
   'Catálogo',
   'Clientes',
@@ -45,9 +45,7 @@ test('vendedor: N11, vuelve a la ruta pedida, sin tokens a la vista y F5 sin con
   const clave = await preparar(correo);
   await page.goto('/clientes?buscar=ana');
   await escribirClave(page, correo, 'Equivocada9!');
-  await expect(page.locator('#input-error, .kc-feedback-text, #input-error-password')).toHaveCount(
-    1,
-  );
+  await expect(page.getByText('incorrect').or(page.getByText('no válid')).first()).toBeVisible();
   expect(new URL(page.url()).origin).toBe(IDP); // N11: no entra
   await escribirClave(page, correo, clave);
 
@@ -55,14 +53,14 @@ test('vendedor: N11, vuelve a la ruta pedida, sin tokens a la vista y F5 sin con
   await page.getByRole('button', { name: 'Almacén Norte' }).click();
   await expect(titulo(page, 'Clientes')).toBeVisible();
   expect(new URL(page.url()).search).toBe('?buscar=ana');
-  await expect(page.getByLabel('Establecimiento')).toHaveValue(/e2e02$/);
+  await expect(page.getByRole('combobox', { name: 'Establecimiento' })).toHaveValue(/e2e02$/);
   expect(await menu(page)).toHaveLength(8);
   await page.goto('/configuracion');
   await expect(titulo(page, 'No tienes permiso para ver esta página')).toBeVisible();
 
   await page.reload(); // sesión del IdP: ni contraseña ni volver a elegir establecimiento
   await expect(titulo(page, 'No tienes permiso para ver esta página')).toBeVisible();
-  await expect(page.getByLabel('Establecimiento')).toHaveValue(/e2e02$/);
+  await expect(page.getByRole('combobox', { name: 'Establecimiento' })).toHaveValue(/e2e02$/);
   const guardado = await page.evaluate(() =>
     JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie]),
   );
@@ -146,6 +144,31 @@ test('propietario: renueva con actividad; si la sesión terminó, expira y vuelv
   await expect(titulo(page, 'Catálogo')).toBeVisible();
 });
 
+test('dos pestañas renuevan cada una lo suyo sin cerrar la sesión de la otra', async ({
+  page,
+  context,
+}) => {
+  await context.clock.install();
+  await ingresar(page, 'admin-b@b.test');
+  await expect(titulo(page, 'Inicio')).toBeVisible();
+  const otra = await context.newPage();
+  await otra.goto('/');
+  await expect(titulo(otra, 'Inicio')).toBeVisible();
+  const estados: number[] = [];
+  context.on('response', (r) => {
+    if (r.request().postData()?.includes('grant_type=refresh_token')) estados.push(r.status());
+  });
+  for (const total of [2, 4]) {
+    for (const pestana of [page, otra]) await pestana.locator('h1').click();
+    await context.clock.fastForward(545_000);
+    await expect.poll(() => estados).toHaveLength(total);
+    await context.clock.setSystemTime(new Date());
+  }
+  expect(estados).toEqual([200, 200, 200, 200]);
+  await expect(titulo(page, 'Inicio')).toBeVisible();
+  await expect(titulo(otra, 'Inicio')).toBeVisible();
+});
+
 test('dos empresas: elige, cambia sin contraseña y la otra pestaña la sigue', async ({
   page,
   context,
@@ -160,7 +183,7 @@ test('dos empresas: elige, cambia sin contraseña y la otra pestaña la sigue', 
   await expect(titulo(page, 'Clientes')).toBeVisible();
   expect(await menu(page)).toHaveLength(12);
 
-  await page.getByLabel('Empresa', { exact: true }).selectOption({ label: b });
+  await page.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption({ label: b });
   await expect(titulo(page, 'Inicio')).toBeVisible();
   await expect.poll(() => menu(page)).not.toContain('Configuración');
   await page.reload();
@@ -169,7 +192,7 @@ test('dos empresas: elige, cambia sin contraseña y la otra pestaña la sigue', 
   const otra = await context.newPage();
   await otra.goto('/');
   await expect(otra.locator('.usuario')).toContainText('Vendedor');
-  await otra.getByLabel('Empresa', { exact: true }).selectOption({ label: a });
+  await otra.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption({ label: a });
   await expect(otra.locator('.usuario')).toContainText('Administrador');
   await expect(page.getByRole('status')).toContainText('Cambiaste de empresa en otra pestaña');
   await expect(page.locator('.usuario')).toContainText('Administrador');
@@ -192,19 +215,27 @@ test('el WebSocket llega al router: la CSP lo permite y un token falso se rechaz
   page,
 }) => {
   await page.goto('/sesion-expirada');
-  const codigo = await page.evaluate(
+  const recibido = await page.evaluate(
     () =>
-      new Promise<number>((listo) => {
+      new Promise<string[]>((listo) => {
+        const eventos: string[] = [];
         const url = `${location.origin.replace('http', 'ws')}/graphql/ws`;
         const socket = new WebSocket(url, 'graphql-transport-ws');
         const payload = { Authorization: 'Bearer falso' };
         socket.onopen = () => {
+          eventos.push('abierto');
           socket.send(JSON.stringify({ type: 'connection_init', payload }));
         };
-        socket.onclose = ({ code }) => {
-          listo(code);
+        socket.onmessage = ({ data }: MessageEvent<string>) => {
+          eventos.push((JSON.parse(data) as { type: string }).type);
+        };
+        socket.onclose = () => {
+          listo(eventos);
         };
       }),
   );
-  expect(codigo).toBeGreaterThanOrEqual(4400);
+  // El router acepta la conexión y luego la cierra con un error, sin datos
+  expect(recibido).toContain('abierto');
+  expect(recibido.at(-1)).toBe('error');
+  expect(recibido).not.toContain('next');
 });

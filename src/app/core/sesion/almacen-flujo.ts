@@ -21,11 +21,17 @@ export class AlmacenFlujo implements AbstractSecurityStorage {
       string,
       unknown
     >;
-    // Al renovar también hay state, pero no code_verifier: eso queda en memoria
     if (codeVerifier) {
       sessionStorage.setItem(CLAVE, JSON.stringify({ authStateControl, authNonce, codeVerifier }));
     } else {
       sessionStorage.removeItem(CLAVE);
+    }
+  }
+
+  /** Tras el canje: sin code_verifier, el state que la librería crea al renovar queda solo en memoria. */
+  terminar(): void {
+    for (const [clave, valor] of this.memoria) {
+      this.write(clave, JSON.stringify({ ...(JSON.parse(valor) as object), codeVerifier: null }));
     }
   }
 

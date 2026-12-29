@@ -12,6 +12,7 @@ nav {
   gap: 28px;
   height: 100vh;
   overflow-y: auto;
+  scroll-padding-bottom: 110px; // el pie fijo no tapa el enlace con foco
   padding: 24px 16px;
   background: var(--sv-sidebar-bg);
   color: var(--sv-sidebar-fg);
@@ -86,8 +87,11 @@ li a[aria-current] {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: auto;
-  padding: 12px;
+  position: sticky;
+  bottom: 0;
+  margin: auto 0 -24px;
+  padding: 12px 12px 20px;
+  background: var(--sv-sidebar-bg);
   border-top: 1px solid var(--sv-sidebar-borde);
   font-size: 13px;
   color: var(--sv-sidebar-tenue);
