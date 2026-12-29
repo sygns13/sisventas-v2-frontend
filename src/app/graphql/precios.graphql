@@ -1,0 +1,37 @@
+# Listas de precios: tabla (06-precios-promociones §7). Los establecimientos traducen establecimientoIds.
+query Precios_Listas($activo: Boolean) {
+  listasPrecios(activo: $activo) {
+    id
+    nombre
+    moneda
+    incluyeImpuesto
+    predeterminada
+    vigenteDesde
+    vigenteHasta
+    establecimientoIds
+    activo
+    version
+  }
+  establecimientos {
+    id
+    nombre
+  }
+}
+
+# Precios y promociones: pestaña Promociones (06-precios-promociones §7).
+query Promociones_Listado($estado: EstadoPromocion) {
+  promociones(estado: $estado) {
+    id
+    nombre
+    tipo
+    aplicaA
+    beneficio {
+      tipo
+      valor
+    }
+    vigenteDesde
+    vigenteHasta
+    estado
+    version
+  }
+}

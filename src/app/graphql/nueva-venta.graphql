@@ -1,0 +1,35 @@
+# Buscador de Nueva venta (09-ventas §7): una fila por unidad de venta. Disponible: con 07 (14 T9).
+query NuevaVenta_BuscarProductos(
+  $buscar: String!
+  $establecimientoId: ID
+  $listaId: ID
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  productos(buscar: $buscar, pagina: $pagina, tamano: $tamano) {
+    total
+    items {
+      id
+      codigo
+      nombre
+      unidades {
+        id
+        factor
+        esBase
+        unidadMedida {
+          id
+          nombre
+          abreviatura
+        }
+        precio(establecimientoId: $establecimientoId, listaId: $listaId) {
+          valorUnitario
+          precioConImpuesto
+        }
+      }
+      promocionVigente(establecimientoId: $establecimientoId) {
+        id
+        nombre
+      }
+    }
+  }
+}

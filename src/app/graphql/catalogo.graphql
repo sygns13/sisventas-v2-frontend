@@ -1,0 +1,59 @@
+# Catálogo: tabla, filtro por categoría y panel de detalle (04-catalogo §7). Existencias: con 07 (14 T8).
+query Catalogo_Listado(
+  $buscar: String
+  $categoriaId: ID
+  $activo: Boolean = true
+  $establecimientoId: ID
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  productos(
+    buscar: $buscar
+    categoriaId: $categoriaId
+    activo: $activo
+    pagina: $pagina
+    tamano: $tamano
+  ) {
+    total
+    pagina
+    tamano
+    items {
+      id
+      codigo
+      nombre
+      activo
+      codigoProductoSunat
+      categoria {
+        id
+        nombre
+      }
+      afectacionIgv {
+        codigo
+        descripcion
+      }
+      unidadBase {
+        id
+        unidadMedida {
+          id
+          nombre
+          abreviatura
+          codigoSunat
+        }
+        precio(establecimientoId: $establecimientoId) {
+          valorUnitario
+          precioConImpuesto
+        }
+      }
+      promocionVigente(establecimientoId: $establecimientoId) {
+        id
+        nombre
+      }
+    }
+  }
+  categorias(activo: true, tamano: 100) {
+    items {
+      id
+      nombre
+    }
+  }
+}
