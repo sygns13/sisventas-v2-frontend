@@ -1,0 +1,4 @@
+{
+  "idpEmisor": "https://auth.sisventas.localhost/realms/sisventas",
+  "idpClienteId": "sisventas-spa"
+}

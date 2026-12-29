@@ -1,0 +1,8 @@
+# Cabecera del shell: razón social y RUC de la empresa activa (H-FE-03; 03-organizacion).
+query Shell_EmpresaActual {
+  empresaActual {
+    id
+    ruc
+    razonSocial
+  }
+}

@@ -1,0 +1,580 @@
+schema {
+  query: Query
+}
+
+type Query {
+  empresaActual: Empresa!
+  establecimientos(activos: Boolean): [Establecimiento!]!
+  """Los asignados al usuario del token (L5, IDN-R6)."""
+  misEstablecimientos: [Establecimiento!]!
+  """Reemplaza /almacens-date (America/Lima, ADR-012)."""
+  horaServidor: DateTime!
+  tasasImpuesto(vigentesEn: Date): [TasaImpuesto!]!
+  modulos: ModulosEmpresa!
+  preferencias: PreferenciasEmpresa!
+  """Requiere usuarios:gestionar."""
+  usuariosEmpresa(buscar: String, pagina: Int = 0, tamano: Int = 20): UsuarioEmpresaPagina!
+  """Requiere usuarios:gestionar."""
+  usuarioEmpresa(id: ID!): UsuarioEmpresa
+  """
+  Roles que el actor puede asignar (IDN-R4). Requiere usuarios:gestionar. Reemplaza a tipousers.
+  """
+  rolesAsignables: [Rol!]!
+  departamentos: [Departamento!]!
+  provincias(departamento: ID!): [Provincia!]!
+  distritos(provincia: ID!): [Distrito!]!
+  tiposDocumentoIdentidad: [TipoDocumentoIdentidad!]!
+  """
+  Búsqueda por nombre, código o código de barras exacto, ordenada por relevancia (H-CAT-06).
+  activo: null = todos. pagina empieza en 0.
+  """
+  productos(buscar: String, categoriaId: ID, marcaId: ID, activo: Boolean = true, pagina: Int = 0, tamano: Int = 20): ProductoPagina!
+  producto(id: ID!): Producto
+  """
+  Lector de código de barras (H-CAT-06): coincidencia exacta; solo unidades y productos activos.
+  """
+  productoPorCodigoBarras(codigo: String!): ProductoUnidad
+  """Maestros (L8): activo sin valor = todos."""
+  categorias(buscar: String, activo: Boolean, pagina: Int = 0, tamano: Int = 20): CategoriaPagina!
+  marcas(buscar: String, activo: Boolean, pagina: Int = 0, tamano: Int = 20): MarcaPagina!
+  presentaciones(buscar: String, activo: Boolean, pagina: Int = 0, tamano: Int = 20): PresentacionPagina!
+  unidadesMedida(buscar: String, activo: Boolean, pagina: Int = 0, tamano: Int = 20): UnidadMedidaPagina!
+  """
+  Catálogo SUNAT 03. Por defecto, solo los códigos que se ofrecen (R314); activo: null = todos.
+  """
+  unidadesSunat(activo: Boolean = true): [UnidadSunat!]!
+  """Catálogo SUNAT 07."""
+  afectacionesIgv: [AfectacionIgv!]!
+  """
+  Búsqueda por nombre o número de documento (H-CLI-05). activo: null = todos. pagina empieza en 0.
+  """
+  clientes(buscar: String, activo: Boolean = true, pagina: Int = 0, tamano: Int = 20): ClientePagina!
+  cliente(id: ID!): Cliente
+  """
+  Por tipo (catálogo SUNAT 06) y número, activo o no (L2). El número se normaliza antes de buscar.
+  """
+  clientePorDocumento(tipoDocumento: ID!, numero: String!): Cliente
+  """El cliente genérico del tenant (H-CLI-04)."""
+  clientesVarios: Cliente!
+  """activo sin valor = todas."""
+  listasPrecios(activo: Boolean): [ListaPrecios!]!
+  """
+  Precios propios de la lista, por código de producto. buscar: palabras del código o del nombre, sin tildes.
+  pagina empieza en 0; tamano, hasta 100.
+  """
+  itemsLista(listaId: ID!, buscar: String, categoriaId: ID, pagina: Int = 0, tamano: Int = 50): ItemListaPagina!
+  """estado sin valor = todas."""
+  promociones(estado: EstadoPromocion): [Promocion!]!
+  """
+  Topes del descuento manual de los seis roles (PRE-R6). Sin política guardada, los iniciales.
+  """
+  politicaDescuento: [TopeDescuento!]!
+  """
+  Precio de un producto con el cálculo de la venta (H-PRE-05). No guarda nada; igual que POST /simular. Si no se puede
+  calcular: null y el código en errors (SIN_PRECIO, SIN_TASA_VIGENTE…).
+  """
+  simular(datos: SimulacionDatos!): Simulacion
+}
+
+type Empresa {
+  id: ID!
+  ruc: String!
+  razonSocial: String!
+  nombreComercial: String
+  direccionFiscal: String!
+  ubigeo: Distrito!
+  telefono: String
+  email: String
+  version: Int!
+}
+
+type Establecimiento {
+  id: ID!
+  nombre: String!
+  codigo: String!
+  codigoSunat: String!
+  esPuntoVenta: Boolean!
+  esAlmacen: Boolean!
+  direccion: String!
+  ubigeo: Distrito!
+  activo: Boolean!
+  version: Int!
+}
+
+type TasaImpuesto {
+  id: ID!
+  codigoTributo: String!
+  nombre: String!
+  porcentaje: Decimal!
+  vigenteDesde: Date!
+  vigenteHasta: Date
+  predeterminada: Boolean!
+}
+
+type ModulosEmpresa {
+  inventario: Boolean!
+  caja: Boolean!
+  compras: Boolean!
+  promociones: Boolean!
+  facturacionElectronica: Boolean!
+  """Para If-Match en PUT /modulos (contador por tenant, P-ORG-11)."""
+  version: Int!
+}
+
+type PreferenciasEmpresa {
+  impresionCopias: Int!
+  impresionVistaPrevia: Boolean!
+  impresionFormato: FormatoImpresion!
+  mfaObligatorioAdmins: Boolean!
+  monedaPredeterminada: String!
+  version: Int!
+}
+
+type UsuarioEmpresa {
+  id: ID!
+  email: String!
+  nombres: String!
+  apellidos: String!
+  tipoDocumento: TipoDocumentoIdentidad
+  numeroDocumento: String
+  telefono: String
+  roles: [String!]!
+  todosEstablecimientos: Boolean!
+  establecimientos: [Establecimiento!]!
+  estado: EstadoUsuario!
+  version: Int!
+}
+
+type UsuarioEmpresaPagina {
+  items: [UsuarioEmpresa!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type Rol {
+  codigo: ID!
+  nombre: String!
+  descripcion: String!
+}
+
+type Departamento {
+  codigo: ID!
+  nombre: String!
+}
+
+type Provincia {
+  codigo: ID!
+  nombre: String!
+  departamento: Departamento!
+}
+
+type Distrito {
+  ubigeo: ID!
+  nombre: String!
+  provincia: Provincia!
+}
+
+"""
+Catálogo SUNAT 06. Compartido con organizacion: los dos cargan la misma versión de contratos/catalogos (R373).
+"""
+type TipoDocumentoIdentidad {
+  codigo: ID!
+  abreviatura: String!
+  descripcion: String!
+  longitudMin: Int
+  longitudMax: Int
+  soloDigitos: Boolean!
+}
+
+enum FormatoImpresion {
+  TICKET_80MM
+  A4
+}
+
+enum EstadoUsuario {
+  PENDIENTE_IDP
+  INVITADO
+  ACTIVO
+  INACTIVO
+  FALLIDO
+}
+
+scalar Date
+
+scalar DateTime
+
+"""String decimal (ADR-013)."""
+scalar Decimal
+
+type Producto {
+  id: ID!
+  codigo: String!
+  nombre: String!
+  descripcion: String
+  tipoItem: TipoItem!
+  categoria: Categoria!
+  marca: Marca
+  presentacion: Presentacion
+  afectacionIgv: AfectacionIgv!
+  """
+  Nombre de la tasa de Organización; null = predeterminada del tenant (P-IGV-01).
+  """
+  codigoTasa: String
+  icbper: Boolean!
+  """null = no afecto a ISC."""
+  isc: Isc
+  codigoProductoSunat: String
+  controlaLotes: Boolean!
+  """En unidad base."""
+  stockMinimo: Decimal
+  ubicacion: String
+  """Por defecto, solo las activas; activo: null = todas."""
+  unidades(activo: Boolean = true): [ProductoUnidad!]!
+  unidadBase: ProductoUnidad!
+  activo: Boolean!
+  """Para If-Match en PUT /productos/{id} y /productos/{id}/unidades."""
+  version: Int!
+  """
+  Promoción activa que alcanza al producto, aunque su condición (VOLUMEN, COMBO) dependa del pedido. Si hay varias, la de
+  mayor descuento en una unidad base; si empatan, la que vence antes. Sin establecimientoId, solo las de todos.
+  """
+  promocionVigente(establecimientoId: ID): Promocion
+}
+
+type ProductoUnidad {
+  id: ID!
+  producto: Producto!
+  unidadMedida: UnidadMedida!
+  """Unidades base que contiene; la base es 1 (CAT-R3)."""
+  factor: Decimal!
+  esBase: Boolean!
+  codigoBarras: String
+  activo: Boolean!
+  """
+  Precio de hoy. null = sin precio. Sin listaId: el de la lista del establecimiento y, si no, el de la predeterminada
+  (H-PRE-01). Con listaId, solo esa, si está activa y vigente. Si hay precio y no se puede calcular (p. ej.
+  SIN_TASA_VIGENTE): null y el código en errors.
+  """
+  precio(establecimientoId: ID, listaId: ID): PrecioVigente
+}
+
+"""ISC del ítem (P-SUN-22)."""
+type Isc {
+  """
+  Catálogo SUNAT 08: 01 al valor, 02 monto fijo, 03 precio de venta al público.
+  """
+  sistema: String!
+  """Porcentaje; sistemas 01 y 03."""
+  tasa: Decimal
+  """Soles por unidad base; sistema 02."""
+  monto: Decimal
+  """
+  Precio de venta al público sugerido, en soles por unidad base, con ISC e IGV; sistema 03. null = sin registrar.
+  """
+  precioSugerido: Decimal
+}
+
+type Categoria {
+  id: ID!
+  nombre: String!
+  activo: Boolean!
+  version: Int!
+}
+
+type Marca {
+  id: ID!
+  nombre: String!
+  activo: Boolean!
+  version: Int!
+}
+
+type Presentacion {
+  id: ID!
+  nombre: String!
+  activo: Boolean!
+  version: Int!
+}
+
+type UnidadMedida {
+  id: ID!
+  nombre: String!
+  abreviatura: String!
+  """Catálogo SUNAT 03 (CAT-R8)."""
+  codigoSunat: String!
+  """Se propone al asignarla a un producto."""
+  factorSugerido: Decimal
+  activo: Boolean!
+  version: Int!
+}
+
+type UnidadSunat {
+  codigo: ID!
+  descripcion: String!
+  activo: Boolean!
+}
+
+type AfectacionIgv {
+  codigo: ID!
+  descripcion: String!
+  """Catálogo SUNAT 05; el oneroso si admite dos (R317)."""
+  tributo: String!
+  tributoGratuito: String
+  """Siempre gratuita."""
+  gratuita: Boolean!
+}
+
+type ProductoPagina {
+  items: [Producto!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type CategoriaPagina {
+  items: [Categoria!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type MarcaPagina {
+  items: [Marca!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type PresentacionPagina {
+  items: [Presentacion!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type UnidadMedidaPagina {
+  items: [UnidadMedida!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+enum TipoItem {
+  BIEN
+  """Reservado (CAT-R9)."""
+  SERVICIO
+}
+
+type Cliente {
+  id: ID!
+  tipoDocumento: TipoDocumentoIdentidad!
+  numeroDocumento: String!
+  """Nombre o razón social."""
+  nombre: String!
+  nombreComercial: String
+  direccion: String
+  """Código de distrito INEI."""
+  ubigeo: String
+  correos: [String!]!
+  telefono: String
+  """Inmutable y sin crédito (CLI-R4)."""
+  esClientesVarios: Boolean!
+  condicionSunat: CondicionSunat!
+  """Estado en el padrón (ACTIVO, BAJA…)."""
+  estadoContribuyente: String
+  condicionConsultadaEn: DateTime
+  credito: Credito!
+  activo: Boolean!
+  """Para If-Match en los PUT de /clientes/{id}."""
+  version: Int!
+}
+
+"""Soles (PEN). CLI-R3."""
+type Credito {
+  linea: Decimal!
+  usado: Decimal!
+  """máx(0, linea − usado); 0 si está bloqueado."""
+  disponible: Decimal!
+  """Equivale a motivoBloqueo distinto de null."""
+  bloqueado: Boolean!
+  """Bloqueo puesto por un usuario, aunque el motivo sea otro."""
+  bloqueoManual: Boolean!
+  """Si hay varios, el primero en el orden del enum."""
+  motivoBloqueo: MotivoBloqueoCredito
+}
+
+type ClientePagina {
+  items: [Cliente!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+enum CondicionSunat {
+  HABIDO
+  NO_HABIDO
+  """El documento no es un RUC."""
+  NO_APLICA
+  """Aún no se consultó."""
+  DESCONOCIDO
+}
+
+enum MotivoBloqueoCredito {
+  NO_HABIDO
+  BLOQUEO_MANUAL
+  """Línea 0: solo contado."""
+  SIN_LINEA
+}
+
+type PrecioVigente {
+  """Sin impuestos."""
+  valorUnitario: Decimal!
+  """Con ISC e IGV, sin ICBPER."""
+  precioConImpuesto: Decimal!
+  lista: ListaPrecios!
+  """Sale del precio de la unidad base × factor (L2)."""
+  derivado: Boolean!
+}
+
+type ListaPrecios {
+  id: ID!
+  nombre: String!
+  """PEN."""
+  moneda: String!
+  """Los valores de sus ítems incluyen ISC e IGV (ADR-013)."""
+  incluyeImpuesto: Boolean!
+  predeterminada: Boolean!
+  derivarPorFactor: Boolean!
+  redondeoDerivado: RedondeoDerivado!
+  vigenteDesde: Date!
+  """Inclusive; null = sin fin."""
+  vigenteHasta: Date
+  """Vacío = disponible para todos."""
+  establecimientoIds: [ID!]!
+  activo: Boolean!
+  """Para If-Match en PUT /listas/{id}."""
+  version: Int!
+}
+
+type ItemLista {
+  id: ID!
+  producto: Producto!
+  productoUnidad: ProductoUnidad!
+  """En la base de la lista (con o sin impuesto)."""
+  valor: Decimal!
+  """
+  Sin impuestos, con las tasas de hoy, aunque la lista no rija. null = no se puede calcular (código en errors).
+  """
+  valorUnitario: Decimal
+  """Con ISC e IGV, sin ICBPER. Igual que valorUnitario."""
+  precioConImpuesto: Decimal
+  version: Int!
+}
+
+type ItemListaPagina {
+  items: [ItemLista!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type Promocion {
+  id: ID!
+  nombre: String!
+  tipo: TipoPromocion!
+  """
+  Texto para la pantalla: nombres de los productos, categorías o marcas que reciben el beneficio; hasta 5.
+  """
+  aplicaA: String!
+  """Según el tipo: contratos/esquemas/promociones."""
+  regla: JSON!
+  beneficio: Beneficio!
+  vigenteDesde: DateTime!
+  """Exclusive."""
+  vigenteHasta: DateTime!
+  todosEstablecimientos: Boolean!
+  """Vacío si todosEstablecimientos."""
+  establecimientoIds: [ID!]!
+  estado: EstadoPromocion!
+  """Para If-Match en PUT /promociones/{id}."""
+  version: Int!
+}
+
+type Beneficio {
+  tipo: TipoBeneficio!
+  """Porcentaje, o soles por unidad base (R422)."""
+  valor: Decimal!
+}
+
+input SimulacionDatos {
+  productoId: ID!
+  productoUnidadId: ID!
+  """En la unidad de venta; > 0."""
+  cantidad: Decimal!
+  """Otros productos del pedido: solo cuentan para las promociones COMBO."""
+  otrosProductoIds: [ID!]
+  """
+  null = lista predeterminada y promociones de todos los establecimientos.
+  """
+  establecimientoId: ID
+  """null = la que corresponda (H-PRE-01)."""
+  listaId: ID
+  """null = hoy (America/Lima)."""
+  fecha: Date
+}
+
+type Simulacion {
+  listaId: ID!
+  """precioLista e importeLista incluyen ISC e IGV."""
+  incluyeImpuesto: Boolean!
+  precioLista: Decimal!
+  cantidad: Decimal!
+  """precioLista × cantidad."""
+  importeLista: Decimal!
+  """La que se aplicó; null = ninguna."""
+  promocion: Promocion
+  """Sin impuestos, ya restado del subtotal."""
+  descuento: Decimal!
+  """Sin impuestos."""
+  subtotal: Decimal!
+  isc: Decimal!
+  """Porcentaje; 0 si no es gravado."""
+  tasaIgv: Decimal!
+  igv: Decimal!
+  icbper: Decimal!
+  total: Decimal!
+}
+
+type TopeDescuento {
+  rol: String!
+  """null = sin tope adicional."""
+  topePorcentaje: Decimal
+}
+
+enum RedondeoDerivado {
+  """Como el legado (candidato 25)."""
+  TRUNCAR_2
+  HALF_UP_2
+}
+
+enum TipoPromocion {
+  VOLUMEN
+  COMBO
+  CATEGORIA
+  MARCA
+  PRODUCTO
+}
+
+enum TipoBeneficio {
+  PORCENTAJE
+  MONTO_UNITARIO
+}
+
+enum EstadoPromocion {
+  PROGRAMADA
+  ACTIVA
+  VENCIDA
+  PAUSADA
+}
+
+scalar JSON

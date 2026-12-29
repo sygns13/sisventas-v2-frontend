@@ -1,0 +1,79 @@
+# Tareas de frontend (go-task). Carga plataforma/.env y versions.env (repo hermano ../plataforma).
+version: '3'
+
+dotenv: ['../plataforma/.env', '../plataforma/versions.env']
+
+vars:
+  HUMO: docker compose -f compose.humo.yaml
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+
+  verificar:
+    desc: 'Lo que corre la CI sin Docker: formato, lint, contratos y código generado, unitarias, build con presupuestos y secretos del dist'
+    cmds:
+      - npm run formato
+      - npm run contratos:verificar
+      - task: codegen:verificar
+      # Independientes entre sí: en paralelo
+      - task: verificar:paralelo
+
+  verificar:paralelo:
+    internal: true
+    deps: [lint, test, build]
+
+  lint:
+    cmds: [npm run lint]
+
+  test:
+    desc: Unitarias con cobertura mínima (70 %) y pruebas de scripts y reglas ESLint
+    cmds:
+      - npm run test:scripts
+      - npm test
+
+  build:
+    desc: Build de producción, presupuestos gzip (FE-NF1) y escaneo de secretos del dist
+    cmds:
+      - npm run build
+      - npm run presupuestos
+      - gitleaks dir dist --no-banner --redact
+
+  codegen:verificar:
+    desc: Regenera api/, *.generated.ts y operaciones/ y falla si git ve diferencias
+    cmds:
+      - npm run codegen
+      - git add --intent-to-add api src operaciones
+      - git diff --exit-code --stat -- api src operaciones
+
+  imagen:
+    desc: Construye sisventas-v2/frontend:local
+    cmds:
+      - docker build --build-arg SV_IMG_NODE --build-arg SV_IMG_NGINX -t sisventas-v2/frontend:local .
+
+  humo:
+    desc: 'Humo de la imagen sin el stack: Playwright + axe y Lighthouse'
+    deps: [imagen]
+    cmds:
+      - '{{.HUMO}} up -d --wait --wait-timeout 60'
+      - defer: '{{.HUMO}} down'
+      - npm run e2e
+      - npm run lighthouse
+
+  up:
+    desc: Construye y levanta el SPA en https://app.<dominio> (con el stack ya arriba; todo junto con `task up:frontend` en plataforma)
+    cmds: [task -d ../plataforma servicio:up SVC=frontend]
+
+  e2e:
+    desc: "e2e contra el stack. Una: task e2e -- -g 'sin violaciones'"
+    env:
+      SV_E2E_URL: 'https://app.{{default "sisventas.localhost" .SV_DOMINIO}}'
+    cmds: ['npm run e2e -- {{.CLI_ARGS}}']
+
+  logs:
+    interactive: true
+    cmds: [docker logs -f --tail 200 sisventas-v2-frontend-1]
+
+  secretos:
+    cmds: [gitleaks detect --no-banner --redact]

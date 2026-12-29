@@ -1,0 +1,13 @@
+*
+!package.json
+!package-lock.json
+!.npmrc
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!public
+!api
+!src
+!scripts/presupuestos.mjs
+!docker/nginx.conf
+!docker/arranque.sh

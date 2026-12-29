@@ -1,2 +1,7 @@
 * text=auto eol=lf
 *.ps1 eol=crlf
+
+# SHA-256 en contratos.lock
+contratos/** -text
+api/** linguist-generated=true
+*.generated.ts linguist-generated=true

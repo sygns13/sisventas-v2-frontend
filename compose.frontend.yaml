@@ -1,0 +1,45 @@
+# Fragmento de compose de frontend (perfil servicios). Lo incluye plataforma/compose.servicios.yaml con `include:`;
+# las variables salen de plataforma/versions.env y plataforma/.env. Levantar: `task up` (aquí) o `task up:frontend`
+# (en plataforma: solo Traefik, identidad y el SPA).
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        SV_IMG_NODE: ${SV_IMG_NODE:?falta plataforma/versions.env}
+        SV_IMG_NGINX: ${SV_IMG_NGINX:?falta plataforma/versions.env}
+    image: sisventas-v2/frontend:local
+    profiles: [servicios]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ['/tmp:uid=101,gid=101,mode=0700']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+    environment:
+      SV_IDP_EMISOR: https://auth.${SV_DOMINIO:-sisventas.localhost}/realms/sisventas
+      SV_IDP_CLIENTE_ID: sisventas-spa
+      # Clave Community de PrimeUI (ADR-021), en plataforma/.env. No es secreta, pero no se publica en git.
+      SV_PRIMENG_LICENCIA: ${SV_PRIMENG_LICENCIA:-}
+    networks: [sv-edge]
+    labels:
+      traefik.enable: 'true'
+      # Todo lo que no toma otro router del mismo host (/api/<svc>, /graphql): prioridad mínima (02-identidad design §3)
+      traefik.http.routers.frontend.rule: Host(`app.${SV_DOMINIO:-sisventas.localhost}`)
+      traefik.http.routers.frontend.priority: '1'
+      traefik.http.routers.frontend.entrypoints: websecure
+      traefik.http.services.frontend.loadbalancer.server.port: '8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/salud']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    mem_limit: 64m
+
+networks:
+  sv-edge:
+    name: sv-edge
+    external: true
