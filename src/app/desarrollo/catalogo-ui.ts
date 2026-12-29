@@ -1,17 +1,9 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  linkedSignal,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { map } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
-import { ContextoShell } from '../shell/contexto-shell';
 import { Buscador } from '../ui/buscador';
 import { Campo } from '../ui/campo';
 import { CampoNumerico } from '../ui/campo-numerico';
@@ -111,7 +103,6 @@ export class CatalogoUi {
 
   protected readonly dialogo = signal(false);
   protected readonly motivo = signal('');
-  protected readonly contexto = inject(ContextoShell);
 
   protected chip(estado: string): TipoChip {
     return CHIP[estado] ?? 'neutro';

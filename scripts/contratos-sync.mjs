@@ -1,11 +1,13 @@
-// Contratos fijados por tag de `contratos`: OpenAPI y esquema del supergrafo, con su SHA-256 en contratos.lock.
-//   npm run contratos:sync -- v0.1.0   baja esa versión
+// Contratos fijados por tag de `contratos`: OpenAPI, matriz de permisos y esquema del supergrafo, con su SHA-256 en
+// contratos.lock.
+//   npm run contratos:sync -- v0.2.0   baja esa versión
 //   npm run contratos:verificar        comprueba los archivos contra contratos.lock (sin red)
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const REPO = 'sygns13/sisventas-v2-contratos';
 const SERVICIOS = ['catalogo', 'clientes', 'organizacion', 'precios'];
+const PERMISOS = 'permisos/roles.v1.json';
 const LOCK = 'contratos.lock';
 const sha256 = (datos) => createHash('sha256').update(datos).digest('hex');
 
@@ -18,9 +20,10 @@ async function bajar(url) {
 async function sincronizar(version) {
   const release = `https://github.com/${REPO}/releases/download/${version}`;
   const crudo = `https://raw.githubusercontent.com/${REPO}/${version}`;
-  const [supergrafo, suma, ...openapi] = await Promise.all([
+  const [supergrafo, suma, permisos, ...openapi] = await Promise.all([
     bajar(`${release}/supergrafo.json`),
     bajar(`${release}/supergrafo.json.sha256`),
+    bajar(`${crudo}/${PERMISOS}`),
     ...SERVICIOS.map((s) => bajar(`${crudo}/openapi/${s}.v1.yaml`)),
   ]);
   if (sha256(supergrafo) !== suma.trim().split(/\s+/)[0]) {
@@ -28,6 +31,7 @@ async function sincronizar(version) {
   }
   const archivos = {
     'contratos/esquema.graphql': JSON.parse(supergrafo).engineConfig.graphqlSchema.trimEnd() + '\n',
+    [`contratos/${PERMISOS}`]: permisos.replaceAll('\r\n', '\n'),
     ...Object.fromEntries(
       SERVICIOS.map((s, i) => [
         `contratos/openapi/${s}.v1.yaml`,
@@ -36,6 +40,7 @@ async function sincronizar(version) {
     ),
   };
   await mkdir('contratos/openapi', { recursive: true });
+  await mkdir('contratos/permisos', { recursive: true });
   const lineas = [`version=${version}`];
   for (const [ruta, texto] of Object.entries(archivos)) {
     await writeFile(ruta, texto);

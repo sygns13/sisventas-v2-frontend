@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { simularIdp } from './idp-simulado';
 
 test('la app arranca sin errores ni violaciones de la CSP', async ({ page }) => {
   const errores: string[] = [];
@@ -13,8 +14,16 @@ test('la app arranca sin errores ni violaciones de la CSP', async ({ page }) => 
     });
   });
 
+  const { graphql } = await simularIdp(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
+  // En producción viaja el hash, nunca el documento (H-GQL-03)
+  expect(graphql).toHaveLength(1);
+  expect(Object.keys(graphql[0] ?? {}).sort()).toEqual([
+    'extensions',
+    'operationName',
+    'variables',
+  ]);
   // PrimeNG inserta sus estilos al vuelo: si la CSP los bloqueara, la etiqueta no tendría fondo
   await expect(page.getByText('En construcción')).toBeVisible();
   await expect(page.locator('p-tag')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -24,7 +33,7 @@ test('la app arranca sin errores ni violaciones de la CSP', async ({ page }) => 
 });
 
 test('la CSP impide un script en línea', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/sesion-expirada');
   const ejecutado = await page.evaluate(() => {
     const script = document.createElement('script');
     script.textContent = 'document.body.dataset.inyectado = "si"';
@@ -35,12 +44,19 @@ test('la CSP impide un script en línea', async ({ page }) => {
 });
 
 test('sin violaciones de accesibilidad', async ({ page }) => {
+  await simularIdp(page, { establecimientos: ['Tienda Centro', 'Almacén Norte'] });
+  const sinViolaciones = async () => {
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(violations).toEqual([]);
+  };
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: '¿En qué establecimiento' })).toBeVisible();
+  await sinViolaciones();
+  await page.getByRole('button', { name: 'Almacén Norte' }).click();
   await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  expect(violations).toEqual([]);
+  await sinViolaciones();
 });
 
 test('config.json solo publica datos públicos', async ({ request }) => {
@@ -76,11 +92,13 @@ test('las rutas de API sin servicio no devuelven la SPA', async ({ request }) =>
 });
 
 test('el catálogo de componentes no llega a producción', async ({ page }) => {
+  await simularIdp(page);
   await page.goto('/_ui');
   await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
 });
 
 test('una ruta desconocida muestra la página 404 con el menú', async ({ page }) => {
+  await simularIdp(page);
   await page.goto('/no-existe');
   await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
   await page.getByRole('link', { name: 'Clientes' }).click();

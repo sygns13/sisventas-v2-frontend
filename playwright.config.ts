@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Proyecto app. SV_E2E_URL: la imagen sola (compose.humo.yaml, por defecto) o el stack (https://app.sisventas.localhost).
-// Proyecto ui: los componentes de /_ui, servidos desde el build de desarrollo (`npm run build:ui`), sin la imagen.
+// Proyecto stack: login real y datos reales (`task e2e`).
+// Proyecto ui: los componentes de /_ui, servidos desde el build de desarrollo (`npm run build:ui`), sin la imagen; por https, que
+// crypto.subtle exige.
 const enCI = Boolean(process.env.CI);
 const chromium = { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } };
 
@@ -25,11 +27,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'app', testIgnore: 'ui.spec.ts', use: chromium },
+    { name: 'app', testMatch: 'humo.spec.ts', use: chromium },
+    // Keycloak, router y organizacion reales; los datos se crean antes y se borran después
+    { name: 'datos', testMatch: 'stack.datos.ts', teardown: 'limpieza' },
+    { name: 'limpieza', testMatch: 'stack.limpieza.ts' },
+    { name: 'stack', testMatch: 'stack.spec.ts', dependencies: ['datos'], use: chromium },
     {
       name: 'ui',
       testMatch: 'ui.spec.ts',
-      use: { ...chromium, baseURL: 'http://ui.test' },
+      use: { ...chromium, baseURL: 'https://ui.test' },
       // Más estricto que FE-NF4: el color de un borde cambia menos del 1 % de los píxeles
       expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.001 } },
     },
