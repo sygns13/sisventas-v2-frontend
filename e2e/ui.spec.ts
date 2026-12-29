@@ -42,7 +42,13 @@ test('visual: shell con establecimiento', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.mouse.move(700, 500);
-  await expect(page).toHaveScreenshot('shell.png');
+  // Sin la esquina del aviso de licencia de PrimeUI: usa la fuente del sistema, distinta en la CI
+  await expect(page.getByRole('navigation', { name: 'Módulos' })).toHaveScreenshot(
+    'shell-menu.png',
+  );
+  await expect(page).toHaveScreenshot('shell-contenido.png', {
+    clip: { x: 236, y: 0, width: 1044, height: 800 },
+  });
   await sinViolaciones(page);
 });
 
