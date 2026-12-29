@@ -48,6 +48,22 @@ class SocketFalso {
   }
 }
 
+const VENTA_CAMBIO = gql`
+  subscription Venta_Cambio {
+    ventaCambio {
+      id
+    }
+  }
+`;
+
+const suscrita = (n: number) =>
+  vi.waitFor(() => {
+    const socket = SocketFalso.abiertos[n];
+    const pedido = socket?.recibidos.find(({ type }) => type === 'subscribe');
+    if (!socket || !pedido) throw new Error(`socket ${n} sin suscripción`);
+    return { socket, id: pedido.id, pedido, inicio: socket.recibidos[0] };
+  });
+
 let sesion: ReturnType<typeof sesionFalsa>;
 
 beforeEach(() => {
@@ -104,6 +120,32 @@ it('PERSISTED_QUERY_NOT_FOUND: la versión del SPA ya no es la del router', asyn
   expect(navegador.recargarPorVersion).toHaveBeenCalledTimes(1);
 });
 
+it('PERSISTED_QUERY_NOT_FOUND en una suscripción también recarga', async () => {
+  const cliente = TestBed.runInInjectionContext(
+    () =>
+      new ApolloClient({
+        cache: new InMemoryCache(),
+        link: enlacePersistidas(true).concat(TestBed.inject(Suscripciones).enlace),
+      }),
+  );
+  const alFallar = vi.fn();
+  const suscripcion = cliente
+    .subscribe({ query: VENTA_CAMBIO })
+    .subscribe({ next: alFallar, error: alFallar });
+  const { socket, id, pedido } = await suscrita(0);
+  expect(pedido.payload).toMatchObject({
+    query: '',
+    extensions: { persistedQuery: { version: 1 } },
+  });
+  const error = { message: 'x', extensions: { code: 'PERSISTED_QUERY_NOT_FOUND' } };
+  socket.enviar({ type: 'error', id, payload: [error] });
+  await vi.waitFor(() => {
+    expect(alFallar).toHaveBeenCalled();
+  });
+  expect(navegador.recargarPorVersion).toHaveBeenCalledTimes(1);
+  suscripcion.unsubscribe();
+});
+
 it('las consultas van por HTTP a /graphql', async () => {
   const resultado = firstValueFrom(TestBed.inject(Apollo).query({ query: Shell_ContextoDocument }));
   await new Promise((listo) => setTimeout(listo));
@@ -114,7 +156,7 @@ it('las consultas van por HTTP a /graphql', async () => {
   expect(SocketFalso.abiertos).toEqual([]);
 });
 
-it('una suscripción usa el token vigente y, tras el 4403, reconecta sola con el nuevo', async () => {
+it('una suscripción usa el token vigente y, tras el 4403, reconecta con el nuevo cuando hay actividad', async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0);
   const recibidos: unknown[] = [];
   const reconexiones = vi.fn();
@@ -123,24 +165,11 @@ it('una suscripción usa el token vigente y, tras el 4403, reconecta sola con el
   suscripcion.add(
     TestBed.inject(Apollo)
       .subscribe<{ ventaCambio: { id: string } }>({
-        query: gql`
-          subscription Venta_Cambio {
-            ventaCambio {
-              id
-            }
-          }
-        `,
+        query: VENTA_CAMBIO,
       })
       .subscribe(({ data }) => recibidos.push(data?.ventaCambio.id)),
   );
 
-  const suscrita = (n: number) =>
-    vi.waitFor(() => {
-      const socket = SocketFalso.abiertos[n];
-      const pedido = socket?.recibidos.find(({ type }) => type === 'subscribe');
-      if (!socket || !pedido) throw new Error(`socket ${n} sin suscripción`);
-      return { socket, id: pedido.id, inicio: socket.recibidos[0] };
-    });
   const evento = (id: string) => ({
     data: { ventaCambio: { __typename: 'Venta', id } },
   });
@@ -155,7 +184,15 @@ it('una suscripción usa el token vigente y, tras el 4403, reconecta sola con el
   expect(reconexiones).not.toHaveBeenCalled();
 
   sesion.tokenVigente.mockResolvedValue('t2');
+  let volver: () => void = () => undefined;
+  sesion.esperarActividad.mockReturnValue(new Promise((listo) => (volver = listo)));
   primera.socket.close(4403, 'token vencido');
+  await vi.waitFor(() => {
+    expect(sesion.esperarActividad).toHaveBeenCalled();
+  });
+  expect(SocketFalso.abiertos).toHaveLength(1); // sin el usuario no reconecta ni renueva
+  expect(sesion.tokenVigente).toHaveBeenCalledTimes(1);
+  volver();
   const segunda = await suscrita(1);
   expect(segunda.inicio?.payload).toEqual({ Authorization: 'Bearer t2' });
   expect(reconexiones).toHaveBeenCalledTimes(1);

@@ -16,20 +16,86 @@ async function ingresar(page: Page, correo: string, ruta = '/'): Promise<string>
   return clave;
 }
 
-const TODO = [
-  'Nueva venta',
-  'Ventas',
-  'Cotizaciones',
-  'Comprobantes SUNAT',
-  'Mi caja',
-  'Catálogo',
-  'Clientes',
-  'Inventario',
-  'Precios y promociones',
-  'Compras',
-  'Reportes',
-  'Configuración',
-];
+const RUTAS = {
+  'Nueva venta': '/ventas/nueva',
+  Ventas: '/ventas',
+  Cotizaciones: '/ventas/cotizaciones',
+  'Comprobantes SUNAT': '/facturacion',
+  'Mi caja': '/caja',
+  Catálogo: '/catalogo',
+  Clientes: '/clientes',
+  Inventario: '/inventario',
+  'Precios y promociones': '/precios',
+  Compras: '/compras',
+  Reportes: '/reportes',
+  Configuración: '/configuracion',
+} as const;
+type Item = keyof typeof RUTAS;
+
+const SIN_PERMISO = 'No tienes permiso para ver esta página';
+
+/** Menú y todas las rutas de un rol contra 02-identidad §5.1 (design §6). El permiso se mira antes que el módulo. */
+async function comprobarAcceso(
+  page: Page,
+  prohibidos: readonly Item[],
+  apagados: readonly Item[] = [],
+): Promise<void> {
+  const items = Object.keys(RUTAS) as Item[];
+  expect(await menu(page)).toEqual(
+    items.filter((item) => !prohibidos.includes(item) && !apagados.includes(item)),
+  );
+  const casos = items.map((item): [string, string] => [
+    RUTAS[item],
+    prohibidos.includes(item)
+      ? SIN_PERMISO
+      : apagados.includes(item)
+        ? 'Módulo no habilitado'
+        : item,
+  ]);
+  casos.push([
+    '/configuracion/modulos',
+    prohibidos.includes('Configuración') ? SIN_PERMISO : 'Módulos',
+  ]);
+  for (const [ruta, esperado] of casos) {
+    // Por el perfil, para no leer el título de la ruta anterior; sin recargar: el borde limita los logins
+    await page.getByRole('link', { name: 'Tu cuenta' }).click();
+    await expect(titulo(page, 'Tu cuenta')).toBeVisible();
+    await page.evaluate((url) => {
+      history.pushState(null, '', url);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, ruta);
+    await expect(titulo(page, esperado), ruta).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(ruta);
+  }
+}
+
+/** Abre /graphql/ws desde la página, envía `suscripcion` tras el ack y devuelve lo recibido hasta un error o el cierre. */
+const porWebSocket = (page: Page, autorizacion: string, suscripcion?: object) =>
+  page.evaluate(
+    ([Authorization, payload]) =>
+      new Promise<{ type: string; payload?: unknown }[]>((listo) => {
+        const recibidos: { type: string; payload?: unknown }[] = [];
+        const url = `${location.origin.replace('http', 'ws')}/graphql/ws`;
+        const socket = new WebSocket(url, 'graphql-transport-ws');
+        const enviar = (mensaje: object) => {
+          socket.send(JSON.stringify(mensaje));
+        };
+        socket.onopen = () => {
+          recibidos.push({ type: 'abierto' });
+          enviar({ type: 'connection_init', payload: { Authorization } });
+        };
+        socket.onmessage = ({ data }: MessageEvent<string>) => {
+          const mensaje = JSON.parse(data) as { type: string; payload?: unknown };
+          recibidos.push(mensaje);
+          if (mensaje.type === 'connection_ack') enviar({ id: '1', type: 'subscribe', payload });
+          if (mensaje.type === 'error' && payload) socket.close();
+        };
+        socket.onclose = () => {
+          listo(recibidos);
+        };
+      }),
+    [autorizacion, suscripcion] as const,
+  );
 
 test('vendedor: N11, vuelve a la ruta pedida, sin tokens a la vista y F5 sin contraseña', async ({
   page,
@@ -54,12 +120,12 @@ test('vendedor: N11, vuelve a la ruta pedida, sin tokens a la vista y F5 sin con
   await expect(titulo(page, 'Clientes')).toBeVisible();
   expect(new URL(page.url()).search).toBe('?buscar=ana');
   await expect(page.getByRole('combobox', { name: 'Establecimiento' })).toHaveValue(/e2e02$/);
-  expect(await menu(page)).toHaveLength(8);
+  await comprobarAcceso(page, ['Mi caja', 'Compras', 'Reportes', 'Configuración']);
   await page.goto('/configuracion');
-  await expect(titulo(page, 'No tienes permiso para ver esta página')).toBeVisible();
+  await expect(titulo(page, SIN_PERMISO)).toBeVisible();
 
   await page.reload(); // sesión del IdP: ni contraseña ni volver a elegir establecimiento
-  await expect(titulo(page, 'No tienes permiso para ver esta página')).toBeVisible();
+  await expect(titulo(page, SIN_PERMISO)).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Establecimiento' })).toHaveValue(/e2e02$/);
   const guardado = await page.evaluate(() =>
     JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie]),
@@ -70,46 +136,55 @@ test('vendedor: N11, vuelve a la ruta pedida, sin tokens a la vista y F5 sin con
   expect([...portadores].sort()).toEqual([new URL(page.url()).origin, IDP].sort());
 });
 
-for (const [correo, total, ausentes, local] of [
-  ['cajero-a@a.test', 11, ['Configuración'], 'Tienda Centro'],
+for (const [correo, prohibidos, local] of [
+  ['cajero-a@a.test', ['Configuración'], 'Tienda Centro'],
   [
     'reportes-a@a.test',
-    7,
     ['Nueva venta', 'Cotizaciones', 'Mi caja', 'Compras', 'Configuración'],
     'Sin establecimiento asignado',
   ],
 ] as const) {
-  test(`${correo}: ${total} ítems y sus rutas`, async ({ page }) => {
+  test(`${correo}: menú y rutas de su rol`, async ({ page }) => {
     await ingresar(page, correo);
     await expect(titulo(page, 'Inicio')).toBeVisible();
     await expect(page.locator('header')).toContainText(local);
-    const visibles = await menu(page);
-    expect(visibles).toHaveLength(total);
-    for (const ausente of ausentes) expect(visibles).not.toContain(ausente);
-    await page.goto('/configuracion/modulos');
-    await expect(titulo(page, 'No tienes permiso para ver esta página')).toBeVisible();
+    await comprobarAcceso(page, prohibidos);
   });
 }
 
-test('almacenero de B: los módulos apagados no están en el menú ni en su ruta', async ({
-  page,
-}) => {
+test('almacenero de B: menú y rutas de su rol, con módulos apagados', async ({ page }) => {
   await ingresar(page, 'almacen-b@b.test');
   await expect(titulo(page, 'Inicio')).toBeVisible();
-  expect(await menu(page)).toEqual(['Catálogo', 'Clientes', 'Precios y promociones', 'Reportes']);
+  await comprobarAcceso(
+    page,
+    ['Nueva venta', 'Ventas', 'Cotizaciones', 'Comprobantes SUNAT', 'Mi caja', 'Configuración'],
+    ['Inventario', 'Compras'],
+  );
   await page.goto('/inventario');
   await expect(titulo(page, 'Módulo no habilitado')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver módulos' })).toHaveCount(0);
-  await page.goto('/ventas/nueva');
-  await expect(titulo(page, 'No tienes permiso para ver esta página')).toBeVisible();
 });
 
-test('administrador: TOTP obligatorio y todo el menú', async ({ page }) => {
+test('administrador: TOTP obligatorio, todo el menú y un hash desconocido por WebSocket', async ({
+  page,
+}) => {
+  const consulta = page.waitForRequest('**/graphql');
   await ingresar(page, 'admin-a@a.test');
   await configurarTotp(page);
   await page.getByRole('button', { name: 'Tienda Centro' }).click();
   await expect(titulo(page, 'Inicio')).toBeVisible();
-  expect(await menu(page)).toEqual(TODO);
+  await comprobarAcceso(page, []);
+
+  // Lo que espera persistidas.ts para recargar (R532)
+  const autorizacion = (await consulta).headers().authorization ?? '';
+  const recibido = await porWebSocket(page, autorizacion, {
+    query: '',
+    extensions: { persistedQuery: { version: 1, sha256Hash: '0'.repeat(64) } },
+  });
+  expect(recibido.at(-1)).toMatchObject({
+    type: 'error',
+    payload: [{ extensions: { code: 'PERSISTED_QUERY_NOT_FOUND' } }],
+  });
 });
 
 test('propietario: renueva con actividad; si la sesión terminó, expira y vuelve a su ruta', async ({
@@ -120,7 +195,7 @@ test('propietario: renueva con actividad; si la sesión terminó, expira y vuelv
   const clave = await ingresar(page, correo);
   await page.getByRole('button', { name: 'Tienda Centro' }).click();
   await expect(titulo(page, 'Inicio')).toBeVisible();
-  expect(await menu(page)).toEqual(TODO);
+  await comprobarAcceso(page, []);
 
   const renovacion = () =>
     page.waitForResponse(
@@ -215,25 +290,7 @@ test('el WebSocket llega al router: la CSP lo permite y un token falso se rechaz
   page,
 }) => {
   await page.goto('/sesion-expirada');
-  const recibido = await page.evaluate(
-    () =>
-      new Promise<string[]>((listo) => {
-        const eventos: string[] = [];
-        const url = `${location.origin.replace('http', 'ws')}/graphql/ws`;
-        const socket = new WebSocket(url, 'graphql-transport-ws');
-        const payload = { Authorization: 'Bearer falso' };
-        socket.onopen = () => {
-          eventos.push('abierto');
-          socket.send(JSON.stringify({ type: 'connection_init', payload }));
-        };
-        socket.onmessage = ({ data }: MessageEvent<string>) => {
-          eventos.push((JSON.parse(data) as { type: string }).type);
-        };
-        socket.onclose = () => {
-          listo(eventos);
-        };
-      }),
-  );
+  const recibido = (await porWebSocket(page, 'Bearer falso')).map(({ type }) => type);
   // El router acepta la conexión y luego la cierra con un error, sin datos
   expect(recibido).toContain('abierto');
   expect(recibido.at(-1)).toBe('error');

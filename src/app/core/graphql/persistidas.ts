@@ -1,6 +1,7 @@
 import { inject, isDevMode } from '@angular/core';
 import { ApolloLink } from '@apollo/client';
 import { print } from '@apollo/client/utilities';
+import type { GraphQLFormattedError } from 'graphql';
 import { from, switchMap, tap } from 'rxjs';
 import { Navegador } from '../navegador';
 
@@ -15,6 +16,13 @@ async function sha256(texto: string): Promise<string> {
  */
 export function enlacePersistidas(porHash = !isDevMode()): ApolloLink {
   const navegador = inject(Navegador);
+  const revisar = (errores: unknown) => {
+    if (!Array.isArray(errores)) return;
+    const codigos = (errores as readonly GraphQLFormattedError[]).map(
+      (e) => e.extensions?.['code'],
+    );
+    if (codigos.includes('PERSISTED_QUERY_NOT_FOUND')) navegador.recargarPorVersion();
+  };
   return new ApolloLink((operacion, siguiente) => {
     if (!porHash) return siguiente(operacion);
     return from(sha256(print(operacion.query))).pipe(
@@ -23,9 +31,12 @@ export function enlacePersistidas(porHash = !isDevMode()): ApolloLink {
         operacion.setContext({ includeQuery: false, includeExtensions: true });
         return siguiente(operacion);
       }),
-      tap(({ errors }) => {
-        const codigos = errors?.map(({ extensions }) => extensions?.['code']);
-        if (codigos?.includes('PERSISTED_QUERY_NOT_FOUND')) navegador.recargarPorVersion();
+      // Por HTTP llega en la respuesta; en una suscripción, graphql-ws lo entrega como error
+      tap({
+        next: ({ errors }) => {
+          revisar(errors);
+        },
+        error: revisar,
       }),
     );
   });

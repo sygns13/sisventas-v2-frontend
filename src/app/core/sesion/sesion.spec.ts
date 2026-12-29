@@ -220,6 +220,29 @@ it('con actividad renueva un minuto antes de vencer', async () => {
   expect(oidc.forceRefreshSession).toHaveBeenCalledTimes(1);
 });
 
+it('lo que corre solo espera al usuario cuando el token venció (IDN-NF3)', async () => {
+  const sesion = await activa();
+  const listo = vi.fn();
+  await vi.advanceTimersByTimeAsync(594_000);
+  await sesion.esperarActividad(); // vigente: no espera
+  await vi.advanceTimersByTimeAsync(1_000); // 5 s antes de exp: el router cierra justo en exp
+  void sesion.esperarActividad().then(listo);
+  await vi.advanceTimersByTimeAsync(7_200_000);
+  expect(listo).not.toHaveBeenCalled();
+  expect(oidc.forceRefreshSession).not.toHaveBeenCalled();
+  dispatchEvent(new Event('pointerdown'));
+  await asentar();
+  expect(listo).toHaveBeenCalled();
+
+  // También sigue si otra petición ya renovó
+  oidc.forceRefreshSession.mockReturnValue(conToken({ e1: ['vendedor'] }));
+  await sesion.renovar();
+  await vi.advanceTimersByTimeAsync(600_000);
+  const otra = sesion.esperarActividad();
+  await sesion.renovar();
+  await otra;
+});
+
 it('sin red la sesión sigue; si Keycloak rechaza, expira y recuerda la ruta', async () => {
   const sesion = await activa();
   TestBed.inject(Location).go('/clientes');

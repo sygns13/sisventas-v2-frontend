@@ -16,7 +16,8 @@ export const WEBSOCKET = new InjectionToken<unknown>('WEBSOCKET', {
 
 /**
  * Suscripciones por /graphql/ws (H-FE-04). `graphql-ws` se descarga con la primera. El router cierra con 4403 cuando
- * vence el token (R548): el cliente reconecta con el vigente y vuelve a suscribirse solo.
+ * vence el token (R548): el cliente reconecta con el vigente y vuelve a suscribirse solo. Si el usuario no está, espera
+ * a que vuelva, sin conexión: una pantalla abierta no mantiene viva la sesión.
  */
 @Injectable({ providedIn: 'root' })
 export class Suscripciones {
@@ -82,10 +83,12 @@ export class Suscripciones {
         keepAlive: 20_000,
         retryAttempts: Infinity,
         shouldRetry: () => true,
-        retryWait: (intentos) =>
-          new Promise((listo) =>
+        retryWait: async (intentos) => {
+          await new Promise((listo) =>
             setTimeout(listo, Math.min(1000 * 2 ** intentos, ESPERA_MAXIMA_MS) * Math.random()),
-          ),
+          );
+          await this.sesion.esperarActividad();
+        },
         on: {
           connected: (_socket, _carga, reintento) => {
             if (reintento) this.reconexion.next();
