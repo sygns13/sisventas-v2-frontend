@@ -14,13 +14,19 @@ Requiere Node 24, `task`, `gitleaks` y Docker. `npm ci --ignore-scripts` (sin sc
 - `task test` — unitarias (Vitest, cobertura ≥ 70 %) y pruebas de `scripts/` y `eslint-rules/`. Una sola: `npx ng test --no-watch --include src/app/core/config/configuracion.spec.ts` (o `--filter '^configuracion'`).
 - `task lint`, `npm run formato:corregir`, `task build`.
 - `task humo` — construye la imagen y corre Playwright, axe y Lighthouse contra ella (`compose.humo.yaml`, `127.0.0.1:58080`), sin el stack. La primera vez: `npx playwright install chromium`.
+- `task visual` — componentes de `/_ui`: capturas y axe en el contenedor de Playwright (también lo corre `task humo`). Tras un cambio visual a propósito: `task visual -- --update-snapshots=all`, y revisar `e2e/capturas/`. En Windows, Playwright directo no compara capturas.
 - `task up` — imagen al stack ya levantado; todo junto: `task up:frontend` en `../plataforma`. `task e2e -- -g '<título>'` — e2e contra `https://app.sisventas.localhost`.
 - `npm run contratos:sync -- vX.Y.Z` y `npm run codegen` — subir de versión los contratos y regenerar los clientes.
 - `npm start` — `ng serve` con `docker/local/config.json`. Keycloak solo acepta `https://app.<dominio>` (R123): el login se prueba por Traefik.
 
 ## Arquitectura
 
-- `src/app/core/` (configuración; en T4, auth, interceptores, Apollo y permisos), `shell/`, `ui/`, `features/<area>/` con rutas diferidas, `graphql/` (operaciones). *Standalone*, *zoneless*, `strict`, `OnPush`.
+- `src/app/core/` (configuración; en T4, auth, interceptores, Apollo y permisos), `shell/` (menú, páginas de sistema), `ui/`, `features/<area>/` con rutas diferidas, `graphql/` (operaciones). *Standalone*, *zoneless*, `strict`, `OnPush`.
+- **`ui/`** (sistema de diseño): los colores y fuentes salen solo de las variables `--sv-*` de `src/styles.scss`; `preset.ts` las lleva a PrimeNG. Un componente compartido nuevo se agrega a `/_ui` (`src/app/desarrollo/`, solo en el build de desarrollo) con su captura.
+  - Formularios: *reactive forms* tipados; cada control dentro de `<sv-campo>` (etiqueta, ayuda, errores y ARIA). Un 422 se reparte con `aplicarProblema()`.
+  - Importes y cantidades: `<sv-campo-numerico>`, `svImporte` y `restarDecimales`; texto decimal, nunca `number`. Un control inválido conserva lo escrito: comprobar `valid` antes de calcular con él.
+  - Listados: `sv-buscador` + `sv-tabla-paginada`, con `pagina` como `linkedSignal` de la búsqueda.
+- **`shell/`**: `menu.ts` declara ítems, permiso y módulo. Cada ruta del menú muestra "En construcción" hasta que su pantalla se declara antes en `app.routes.ts`. Un `input()` ligado a `data` de una ruta recibe `undefined` si falta, no su valor por defecto.
 - `main.ts` lee `/config.json` antes de arrancar Angular (token `CONFIGURACION`). Nada por ambiente se compila; no hay `environment.ts`.
 - **Contratos** (`contratos/`, fijados en `contratos.lock` por tag de `../contratos`): `esquema.graphql` sale del supergrafo del Release y `openapi/` del tag. No se editan a mano.
 - **Código generado y versionado**; la CI lo regenera y falla si difiere:

@@ -24,7 +24,8 @@
     "codegen:operaciones": "node scripts/operaciones.mjs",
     "codegen:rest": "orval --config orval.config.ts",
     "codegen": "npm run codegen:graphql && npm run codegen:operaciones && npm run codegen:rest",
-    "e2e": "playwright test",
+    "build:ui": "ng build --configuration development --output-path tmp/ui",
+    "e2e": "npm run build:ui && playwright test",
     "lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {

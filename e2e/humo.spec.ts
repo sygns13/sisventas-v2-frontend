@@ -14,10 +14,12 @@ test('la app arranca sin errores ni violaciones de la CSP', async ({ page }) => 
   });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'SisVentas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
   // PrimeNG inserta sus estilos al vuelo: si la CSP los bloqueara, la etiqueta no tendría fondo
   await expect(page.getByText('En construcción')).toBeVisible();
   await expect(page.locator('p-tag')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // Fuentes propias, sin CDN
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px Inter'))).toBe(true);
   expect(errores).toEqual([]);
 });
 
@@ -34,7 +36,7 @@ test('la CSP impide un script en línea', async ({ page }) => {
 
 test('sin violaciones de accesibilidad', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'SisVentas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -71,4 +73,20 @@ test('las rutas de API sin servicio no devuelven la SPA', async ({ request }) =>
   for (const ruta of ['/api/no-existe', '/api', '/graphql', '/graphql/ws']) {
     expect((await request.get(ruta)).status(), ruta).toBe(404);
   }
+});
+
+test('el catálogo de componentes no llega a producción', async ({ page }) => {
+  await page.goto('/_ui');
+  await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+});
+
+test('una ruta desconocida muestra la página 404 con el menú', async ({ page }) => {
+  await page.goto('/no-existe');
+  await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+  await page.getByRole('link', { name: 'Clientes' }).click();
+  await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Clientes' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });

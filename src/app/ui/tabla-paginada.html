@@ -1,0 +1,60 @@
+<div class="marco" role="region" tabindex="0" [attr.aria-label]="etiqueta()">
+  <table [attr.aria-label]="etiqueta()" [attr.aria-busy]="cargando()">
+    <thead>
+      <tr>
+        @for (columna of columnas(); track columna.clave) {
+          <th scope="col" [style.width]="columna.ancho" [class.numerica]="columna.numerica">
+            {{ columna.titulo }}
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (fila of filas(); track $index) {
+        <tr>
+          @for (columna of columnas(); track columna.clave) {
+            <td [class.numerica]="columna.numerica">
+              @if (plantillas().get(columna.clave); as plantilla) {
+                <ng-container
+                  [ngTemplateOutlet]="plantilla"
+                  [ngTemplateOutletContext]="{ $implicit: fila }"
+                />
+              } @else {
+                {{ valor(fila, columna.clave) }}
+              }
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td class="vacio" [attr.colspan]="columnas().length">
+            {{ cargando() ? 'Cargando…' : vacio() }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+@if (total() > 0) {
+  <nav [attr.aria-label]="'Páginas de ' + etiqueta()">
+    <span aria-live="polite">{{ rango() }}</span>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [disabled]="pagina() === 0 || cargando()"
+      (click)="pagina.set(pagina() - 1)"
+    >
+      Anterior
+    </button>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [disabled]="esUltima() || cargando()"
+      (click)="pagina.set(pagina() + 1)"
+    >
+      Siguiente
+    </button>
+  </nav>
+}

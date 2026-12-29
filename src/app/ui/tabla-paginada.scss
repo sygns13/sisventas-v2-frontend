@@ -1,0 +1,60 @@
+:host {
+  display: block;
+}
+.marco {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--sv-border);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--sv-texto-3);
+}
+td {
+  padding: 10px 12px;
+  height: 24px;
+  border-bottom: 1px solid var(--sv-border-suave);
+}
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+.numerica {
+  text-align: right;
+}
+.vacio {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--sv-texto-3);
+}
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sv-border);
+}
+nav span {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--sv-texto-3);
+}

@@ -4,6 +4,8 @@ version: '3'
 dotenv: ['../plataforma/.env', '../plataforma/versions.env']
 
 vars:
+  # Misma versión que @playwright/test en package.json
+  IMG_PLAYWRIGHT: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
   HUMO: docker compose -f compose.humo.yaml
 
 tasks:
@@ -53,13 +55,21 @@ tasks:
       - docker build --build-arg SV_IMG_NODE --build-arg SV_IMG_NGINX -t sisventas-v2/frontend:local .
 
   humo:
-    desc: 'Humo de la imagen sin el stack: Playwright + axe y Lighthouse'
-    deps: [imagen]
+    desc: 'Humo de la imagen sin el stack: Playwright + axe y Lighthouse; y las pruebas visuales'
+    deps: [imagen, visual]
     cmds:
       - '{{.HUMO}} up -d --wait --wait-timeout 60'
       - defer: '{{.HUMO}} down'
-      - npm run e2e
+      - npx playwright test --project=app
       - npm run lighthouse
+
+  visual:
+    desc: 'Componentes de /_ui: capturas y axe en el contenedor de Playwright. Rehacer capturas: task visual -- --update-snapshots=all'
+    cmds:
+      - npm run build:ui
+      - >-
+        docker run --rm --init --ipc=host -v "{{.ROOT_DIR}}:/repo" -w /repo {{.IMG_PLAYWRIGHT}}
+        node node_modules/@playwright/test/cli.js test --project=ui {{.CLI_ARGS}}
 
   up:
     desc: Construye y levanta el SPA en https://app.<dominio> (con el stack ya arriba; todo junto con `task up:frontend` en plataforma)
@@ -69,7 +79,7 @@ tasks:
     desc: "e2e contra el stack. Una: task e2e -- -g 'sin violaciones'"
     env:
       SV_E2E_URL: 'https://app.{{default "sisventas.localhost" .SV_DOMINIO}}'
-    cmds: ['npm run e2e -- {{.CLI_ARGS}}']
+    cmds: ['npx playwright test --project=app {{.CLI_ARGS}}']
 
   logs:
     interactive: true

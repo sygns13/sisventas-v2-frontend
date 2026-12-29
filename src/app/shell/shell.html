@@ -1,0 +1,40 @@
+<!-- Un enlace a #contenido iría a /#contenido por <base href="/"> -->
+<button type="button" class="saltar" (click)="contenido.focus()">Saltar al contenido</button>
+<nav aria-label="Módulos">
+  <div class="marca">
+    <a routerLink="/"><span class="logo" aria-hidden="true"></span>SisVentas</a>
+    <span>{{ contexto.empresa().razonSocial }} · RUC {{ contexto.empresa().ruc }}</span>
+  </div>
+  @for (grupo of menu; track $index) {
+    <div>
+      @if (grupo.etiqueta) {
+        <span class="grupo" [id]="'sv-menu-' + $index">{{ grupo.etiqueta }}</span>
+      }
+      <ul [attr.aria-labelledby]="grupo.etiqueta ? 'sv-menu-' + $index : null">
+        @for (item of grupo.items; track item.ruta) {
+          <li>
+            <a
+              [routerLink]="item.ruta"
+              [attr.aria-current]="item.ruta === activa() ? 'page' : null"
+              >{{ item.etiqueta }}</a
+            >
+          </li>
+        }
+      </ul>
+    </div>
+  }
+  <div class="usuario">
+    <strong>{{ contexto.usuario().nombre }}</strong>
+    <span>{{ contexto.usuario().rol }}</span>
+  </div>
+</nav>
+<div class="cuerpo">
+  @if (contexto.establecimiento(); as establecimiento) {
+    <header>
+      Establecimiento: <strong>{{ establecimiento }}</strong>
+    </header>
+  }
+  <main #contenido tabindex="-1">
+    <router-outlet />
+  </main>
+</div>

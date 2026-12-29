@@ -1,0 +1,94 @@
+<sv-encabezado-pagina area="Desarrollo" titulo="Componentes">
+  <sv-buscador ejemplo="Nombre del producto" [(busqueda)]="busqueda" />
+</sv-encabezado-pagina>
+
+<section aria-labelledby="ui-chips" data-prueba="chips">
+  <h2 id="ui-chips">Chips y botones</h2>
+  <div class="fila">
+    @for (chip of chips; track chip[0]) {
+      <sv-chip-estado [texto]="chip[0]" [tipo]="chip[1]" />
+    }
+  </div>
+  <div class="fila">
+    <button pButton type="button">Primario</button>
+    <button pButton type="button" severity="secondary">Secundario</button>
+    <button pButton type="button" severity="danger">Peligro</button>
+    <button pButton type="button" [disabled]="true">Deshabilitado</button>
+  </div>
+</section>
+
+<section aria-labelledby="ui-tabla" data-prueba="tabla">
+  <h2 id="ui-tabla">Tabla paginada</h2>
+  <sv-tabla-paginada
+    etiqueta="Productos"
+    [columnas]="columnas"
+    [filas]="filas()"
+    [total]="total()"
+    [tamano]="tamano"
+    [(pagina)]="pagina"
+  >
+    <ng-template svCelda="estado" let-fila>
+      <sv-chip-estado [texto]="fila.estado" [tipo]="chip(fila.estado)" />
+    </ng-template>
+    <ng-template svCelda="precio" let-fila>{{ fila.precio | svImporte }}</ng-template>
+  </sv-tabla-paginada>
+</section>
+
+<section aria-labelledby="ui-campos" data-prueba="campos">
+  <h2 id="ui-campos">Campos y errores</h2>
+  <form [formGroup]="formulario" (ngSubmit)="simular422()">
+    <sv-campo etiqueta="RUC" ayuda="11 dígitos">
+      <input pInputText formControlName="ruc" inputmode="numeric" />
+    </sv-campo>
+    <sv-campo etiqueta="Importe recibido">
+      <sv-campo-numerico formControlName="recibido" />
+    </sv-campo>
+    <sv-campo etiqueta="Cantidad" opcional>
+      <sv-campo-numerico tipo="cantidad" mayorQueCero formControlName="cantidad" />
+    </sv-campo>
+    <sv-campo etiqueta="Bloqueado">
+      <sv-campo-numerico formControlName="bloqueado" />
+    </sv-campo>
+    <p>
+      Vuelto: <output>{{ vuelto() | svImporte }}</output>
+    </p>
+    <button pButton type="submit">Simular 422</button>
+  </form>
+  <sv-resumen-problema [problema]="problema()" [sueltos]="sueltos()" />
+</section>
+
+<section aria-labelledby="ui-acciones" data-prueba="acciones">
+  <h2 id="ui-acciones">Diálogo y franja</h2>
+  <div class="fila">
+    <button pButton type="button" severity="danger" (click)="dialogo.set(true)">
+      Anular venta
+    </button>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      (click)="contexto.establecimiento.set('Tienda Centro')"
+    >
+      Mostrar establecimiento
+    </button>
+    <span data-prueba="motivo">{{ motivo() }}</span>
+  </div>
+  <sv-dialogo-motivo
+    titulo="Anular F001-00000412"
+    mensaje="Se emitirá una comunicación de baja. No se puede deshacer."
+    accion="Anular"
+    peligro
+    [(visible)]="dialogo"
+    (confirmado)="confirmar($event)"
+  />
+</section>
+
+<sv-tarjeta-totales
+  data-prueba="totales"
+  titulo="Factura electrónica"
+  subtitulo="Serie F001"
+  total="2416.88"
+  [lineas]="totales"
+>
+  <button pButton type="button">Emitir factura</button>
+</sv-tarjeta-totales>

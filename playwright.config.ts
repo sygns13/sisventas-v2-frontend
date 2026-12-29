@@ -1,13 +1,19 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// SV_E2E_URL: la imagen sola (compose.humo.yaml, por defecto) o el stack (https://app.sisventas.localhost).
+// Proyecto app. SV_E2E_URL: la imagen sola (compose.humo.yaml, por defecto) o el stack (https://app.sisventas.localhost).
+// Proyecto ui: los componentes de /_ui, servidos desde el build de desarrollo (`npm run build:ui`), sin la imagen.
 const enCI = Boolean(process.env.CI);
+const chromium = { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } };
 
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: enCI,
   retries: 0,
+  // Capturas solo de Linux: las fuentes se dibujan distinto en cada sistema (en Windows, `task visual`)
+  ignoreSnapshots: process.platform !== 'linux',
+  snapshotPathTemplate: '{testDir}/capturas/{arg}{ext}',
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01 } }, // FE-NF4
   reporter: enCI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: process.env.SV_E2E_URL ?? 'http://127.0.0.1:58080',
@@ -19,9 +25,13 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
+    { name: 'app', testIgnore: 'ui.spec.ts', use: chromium },
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+      name: 'ui',
+      testMatch: 'ui.spec.ts',
+      use: { ...chromium, baseURL: 'http://ui.test' },
+      // Más estricto que FE-NF4: el color de un borde cambia menos del 1 % de los píxeles
+      expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.001 } },
     },
   ],
 });

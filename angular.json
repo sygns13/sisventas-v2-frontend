@@ -40,6 +40,12 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/desarrollo/rutas.ts",
+                  "with": "src/app/desarrollo/rutas.desarrollo.ts"
+                }
+              ],
               "assets": [
                 { "glob": "**/*", "input": "public" },
                 { "glob": "config.json", "input": "docker/local" }
@@ -61,7 +67,12 @@
           "options": {
             "buildTarget": "frontend:build:development",
             "coverageInclude": ["src/app/**/*.ts"],
-            "coverageExclude": ["src/**/*.generated.ts", "src/**/*.spec.ts", "src/**/*.routes.ts"],
+            "coverageExclude": [
+              "src/**/*.generated.ts",
+              "src/**/*.spec.ts",
+              "src/**/*.routes.ts",
+              "src/app/desarrollo/**"
+            ],
             "coverageReporters": ["text", "lcov"],
             "coverageThresholds": { "statements": 70, "branches": 70, "functions": 70, "lines": 70 }
           }
