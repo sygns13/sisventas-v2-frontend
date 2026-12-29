@@ -76,10 +76,11 @@ tasks:
     cmds: [task -d ../plataforma servicio:up SVC=frontend]
 
   e2e:
-    desc: "e2e contra el stack. Una: task e2e -- -g 'sin violaciones'"
+    desc: "e2e contra el stack, con login real (antes, la semilla: task -d ../identidad k6 -- semilla.js). Una: task e2e -- -g 'sin violaciones'"
     env:
       SV_E2E_URL: 'https://app.{{default "sisventas.localhost" .SV_DOMINIO}}'
-    cmds: ['npx playwright test --project=app {{.CLI_ARGS}}']
+    # Dos a la vez: el borde limita los logins por IP
+    cmds: ['npx playwright test --project=app --project=stack --workers=2 {{.CLI_ARGS}}']
 
   logs:
     interactive: true

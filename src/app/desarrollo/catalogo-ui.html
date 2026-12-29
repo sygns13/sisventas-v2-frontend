@@ -58,18 +58,10 @@
 </section>
 
 <section aria-labelledby="ui-acciones" data-prueba="acciones">
-  <h2 id="ui-acciones">Diálogo y franja</h2>
+  <h2 id="ui-acciones">Diálogo</h2>
   <div class="fila">
     <button pButton type="button" severity="danger" (click)="dialogo.set(true)">
       Anular venta
-    </button>
-    <button
-      pButton
-      type="button"
-      severity="secondary"
-      (click)="contexto.establecimiento.set('Tienda Centro')"
-    >
-      Mostrar establecimiento
     </button>
     <span data-prueba="motivo">{{ motivo() }}</span>
   </div>

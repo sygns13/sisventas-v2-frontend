@@ -3,9 +3,11 @@
 <nav aria-label="Módulos">
   <div class="marca">
     <a routerLink="/"><span class="logo" aria-hidden="true"></span>SisVentas</a>
-    <span>{{ contexto.empresa().razonSocial }} · RUC {{ contexto.empresa().ruc }}</span>
+    @if (contexto.empresa(); as empresa) {
+      <span>{{ empresa.razonSocial }} · RUC {{ empresa.ruc }}</span>
+    }
   </div>
-  @for (grupo of menu; track $index) {
+  @for (grupo of menu(); track $index) {
     <div>
       @if (grupo.etiqueta) {
         <span class="grupo" [id]="'sv-menu-' + $index">{{ grupo.etiqueta }}</span>
@@ -24,15 +26,53 @@
     </div>
   }
   <div class="usuario">
-    <strong>{{ contexto.usuario().nombre }}</strong>
-    <span>{{ contexto.usuario().rol }}</span>
+    <strong>{{ sesion.claims()?.nombre }}</strong>
+    <span>{{ permisos.nombresRoles() }}</span>
+    <div>
+      <a routerLink="/perfil">Tu cuenta</a>
+      <button type="button" (click)="sesion.salir()">Cerrar sesión</button>
+    </div>
   </div>
 </nav>
 <div class="cuerpo">
-  @if (contexto.establecimiento(); as establecimiento) {
-    <header>
-      Establecimiento: <strong>{{ establecimiento }}</strong>
-    </header>
+  <header>
+    @if (contexto.establecimientos().length > 1) {
+      <label>
+        Establecimiento
+        <select #local (change)="contexto.elegirEstablecimiento(local.value)">
+          @for (opcion of contexto.establecimientos(); track opcion.id) {
+            <option [value]="opcion.id" [selected]="opcion.id === contexto.establecimiento()?.id">
+              {{ opcion.nombre }}
+            </option>
+          }
+        </select>
+      </label>
+    } @else if (contexto.establecimiento(); as establecimiento) {
+      <span
+        >Establecimiento: <strong>{{ establecimiento.nombre }}</strong></span
+      >
+    } @else {
+      <span>Sin establecimiento asignado</span>
+    }
+    @if ((sesion.empresas()?.length ?? 0) > 1) {
+      <label>
+        Empresa
+        <select #empresa (change)="sesion.elegirEmpresa(empresa.value)">
+          @for (opcion of sesion.empresas(); track opcion.id) {
+            <option [value]="opcion.id" [selected]="opcion.id === sesion.empresaId()">
+              {{ opcion.nombre }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+  </header>
+  @if (sesion.cambioExterno()) {
+    <p class="aviso" role="status">
+      Cambiaste de empresa en otra pestaña: ahora trabajas en
+      <strong>{{ contexto.empresa()?.razonSocial }}</strong>.
+      <button type="button" (click)="sesion.cambioExterno.set(false)">Entendido</button>
+    </p>
   }
   <main #contenido tabindex="-1">
     <router-outlet />

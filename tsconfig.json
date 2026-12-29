@@ -15,7 +15,7 @@
     "resolveJsonModule": true,
     "target": "ES2022",
     "module": "preserve",
-    "paths": { "@api/*": ["./api/*"] }
+    "paths": { "@api/*": ["./api/*"], "@contratos/*": ["./contratos/*"] }
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,

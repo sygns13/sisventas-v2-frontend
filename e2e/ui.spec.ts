@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
+import { simularIdp } from './idp-simulado';
 
 const BUILD = join(import.meta.dirname, '../tmp/ui/browser');
 
@@ -12,12 +13,14 @@ test.beforeEach(async ({ page }) => {
     const existe = /\.\w+$/.test(archivo) && existsSync(archivo);
     return ruta.fulfill({ path: existe ? archivo : join(BUILD, 'index.html') });
   });
+  await simularIdp(page);
 });
 
 async function abrir(page: Page, ruta = '/_ui', alto = 1800): Promise<void> {
   // Alto: toda la página cabe y el aviso de licencia de PrimeUI (el build no lleva clave) no tapa nada
   await page.setViewportSize({ width: 1280, height: alto });
   await page.goto(ruta);
+  await expect(page.locator('h1').first()).toBeVisible(); // ya de vuelta del login
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -37,7 +40,6 @@ for (const seccion of ['chips', 'tabla', 'campos', 'totales']) {
 
 test('visual: shell con establecimiento', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('button', { name: 'Mostrar establecimiento' }).click();
   await page.getByRole('link', { name: 'Clientes' }).click();
   await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });

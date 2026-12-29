@@ -1,5 +1,6 @@
-version=v0.1.0
+version=v0.2.0
 contratos/esquema.graphql=70f9b68fdd32a1497da7f90a19ed8a32d76de74f3f5754b59996955d9c1fe250
+contratos/permisos/roles.v1.json=7a87d9e0e96084a4a0aacc716bb2e68d3e01b8db429cd36bb64bae457e603f35
 contratos/openapi/catalogo.v1.yaml=79219c9dcd95297f106f0f1a224e4fe85051fddddf650b06b99eff30d734133e
 contratos/openapi/clientes.v1.yaml=108a2a1f8599e214204a8a84e415b95bf39f92510452f02c580871b4aa6b78f7
 contratos/openapi/organizacion.v1.yaml=040952de3d25d42195a4221e08c02989355f2488a865124c75243e159c945770

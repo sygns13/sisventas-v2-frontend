@@ -1,9 +1,9 @@
-export type Modulo = 'inventario' | 'caja' | 'compras' | 'promociones' | 'facturacionElectronica';
+import { Modulo } from '../core/contexto/contexto';
 
 export interface ItemMenu {
   readonly etiqueta: string;
   readonly ruta: string;
-  /** Permiso que lo muestra (02-identidad §5.1). El filtro por permiso y módulo llega en T4. */
+  /** Permiso que lo muestra (02-identidad §5.1); el mismo protege su ruta. */
   readonly permiso: string;
   readonly modulo?: Modulo;
 }
@@ -54,6 +54,19 @@ export const MENU: readonly GrupoMenu[] = [
     ],
   },
 ];
+
+/** Ítems con permiso y módulo encendido (H-FE-02); un grupo vacío no aparece. */
+export function menuVisible(
+  puede: (permiso: string) => boolean,
+  tieneModulo: (modulo: Modulo) => boolean,
+): GrupoMenu[] {
+  return MENU.map((grupo) => ({
+    ...grupo,
+    items: grupo.items.filter(
+      ({ permiso, modulo }) => puede(permiso) && (!modulo || tieneModulo(modulo)),
+    ),
+  })).filter(({ items }) => items.length > 0);
+}
 
 /** Ruta del menú que corresponde a la URL: la más larga que la contiene (/ventas/8 → /ventas). */
 export function rutaActiva(url: string, menu = MENU): string | undefined {

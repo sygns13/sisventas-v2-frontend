@@ -11,6 +11,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --ignore-scripts
 COPY angular.json tsconfig.json tsconfig.app.json ./
 COPY public ./public
 COPY api ./api
+COPY contratos/permisos ./contratos/permisos
 COPY src ./src
 COPY scripts/presupuestos.mjs ./scripts/
 RUN npm run build && npm run presupuestos
