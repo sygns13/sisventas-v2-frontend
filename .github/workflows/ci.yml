@@ -1,0 +1,28 @@
+# CI: flujos reutilizables de plataforma (01-plataforma design §7; 14-frontend T2).
+# node.yml: formato, lint, código generado, unitarias, build con presupuestos, secretos del dist; imagen + Trivy, humo
+# (Playwright, axe, Lighthouse) y push a GHCR (tag = SHA) solo en master.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    uses: sygns13/sisventas-v2-plataforma/.github/workflows/node.yml@v1
+    permissions:
+      contents: read
+      packages: write
+    with:
+      servicio: frontend
+
+  secretos:
+    uses: sygns13/sisventas-v2-plataforma/.github/workflows/secrets.yml@v1

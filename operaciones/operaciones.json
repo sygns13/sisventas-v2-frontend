@@ -1,0 +1,3 @@
+{
+  "e0ef0ed5b139baed443d2b465ec8c82374652587813c7edf164c1f7233c193c1": "query Shell_EmpresaActual {\n  empresaActual {\n    id\n    ruc\n    razonSocial\n    __typename\n  }\n}"
+}

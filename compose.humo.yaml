@@ -1,0 +1,19 @@
+# Humo de la imagen sin el stack: misma configuración de compose.frontend.yaml, sin Traefik. `task humo` y la CI.
+name: sisventas-v2-frontend-humo
+services:
+  frontend:
+    image: ${IMAGEN:-sisventas-v2/frontend:local}
+    read_only: true
+    tmpfs: ['/tmp:uid=101,gid=101,mode=0700']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      SV_IDP_EMISOR: https://auth.sisventas.localhost/realms/sisventas
+      SV_IDP_CLIENTE_ID: sisventas-spa
+      SV_PRIMENG_LICENCIA: ${SV_PRIMENG_LICENCIA:-}
+    ports: ['127.0.0.1:${SV_HUMO_PORT:-58080}:8080']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/salud']
+      interval: 2s
+      timeout: 3s
+      retries: 15

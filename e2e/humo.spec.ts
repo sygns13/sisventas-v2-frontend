@@ -1,0 +1,74 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test('la app arranca sin errores ni violaciones de la CSP', async ({ page }) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errores.push(m.text());
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      console.error(`CSP: ${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'SisVentas' })).toBeVisible();
+  // PrimeNG inserta sus estilos al vuelo: si la CSP los bloqueara, la etiqueta no tendría fondo
+  await expect(page.getByText('En construcción')).toBeVisible();
+  await expect(page.locator('p-tag')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(errores).toEqual([]);
+});
+
+test('la CSP impide un script en línea', async ({ page }) => {
+  await page.goto('/');
+  const ejecutado = await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'document.body.dataset.inyectado = "si"';
+    document.body.append(script);
+    return document.body.dataset.inyectado ?? 'no';
+  });
+  expect(ejecutado).toBe('no');
+});
+
+test('sin violaciones de accesibilidad', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'SisVentas' })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations).toEqual([]);
+});
+
+test('config.json solo publica datos públicos', async ({ request }) => {
+  const respuesta = await request.get('/config.json');
+  expect(respuesta.headers()['cache-control']).toBe('no-cache');
+  const datos = (await respuesta.json()) as Record<string, unknown>;
+  expect(Object.keys(datos).sort()).toEqual(['idpClienteId', 'idpEmisor', 'primengLicencia']);
+  expect(datos.idpClienteId).toBe('sisventas-spa');
+});
+
+test('cabeceras, caché y rutas', async ({ request }) => {
+  const inicio = await request.get('/ventas/nueva'); // ruta de la SPA: index.html
+  expect(inicio.status()).toBe(200);
+  const cabeceras = inicio.headers();
+  expect(cabeceras['content-security-policy']).toContain("script-src 'self';");
+  expect(cabeceras['x-content-type-options']).toBe('nosniff');
+  expect(cabeceras['permissions-policy']).toContain('camera=()');
+  expect(cabeceras['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(cabeceras['cache-control']).toBe('no-cache');
+
+  const script = /src="(main-[^"]+\.js)"/.exec(await inicio.text())?.[1] ?? '';
+  const js = await request.get(`/${script}`);
+  expect(js.status()).toBe(200);
+  expect(js.headers()['cache-control']).toContain('immutable');
+
+  expect((await request.get('/chunk-VIEJO123.js')).status()).toBe(404);
+});
+
+test('las rutas de API sin servicio no devuelven la SPA', async ({ request }) => {
+  for (const ruta of ['/api/no-existe', '/api', '/graphql', '/graphql/ws']) {
+    expect((await request.get(ruta)).status(), ruta).toBe(404);
+  }
+});

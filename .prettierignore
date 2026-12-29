@@ -1,0 +1,12 @@
+dist
+coverage
+.angular
+api
+contratos
+operaciones
+*.generated.ts
+package-lock.json
+*.md
+playwright-report
+test-results
+.lighthouseci
