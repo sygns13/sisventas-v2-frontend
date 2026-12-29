@@ -1,0 +1,63 @@
+# Clientes: tabla (05-clientes §7). Última compra: con 09.
+query Clientes_Listado(
+  $buscar: String
+  $activo: Boolean = true
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  clientes(buscar: $buscar, activo: $activo, pagina: $pagina, tamano: $tamano) {
+    total
+    pagina
+    tamano
+    items {
+      id
+      tipoDocumento {
+        codigo
+        abreviatura
+      }
+      numeroDocumento
+      nombre
+      condicionSunat
+      esClientesVarios
+      activo
+      credito {
+        linea
+        usado
+        bloqueado
+        motivoBloqueo
+      }
+    }
+  }
+}
+
+# Panel de detalle y diálogo "Editar datos". Últimos comprobantes: con 09; antigüedad del saldo: con 10.
+query Clientes_Detalle($id: ID!) {
+  cliente(id: $id) {
+    id
+    tipoDocumento {
+      codigo
+      abreviatura
+    }
+    numeroDocumento
+    nombre
+    nombreComercial
+    direccion
+    ubigeo
+    correos
+    telefono
+    esClientesVarios
+    condicionSunat
+    estadoContribuyente
+    condicionConsultadaEn
+    credito {
+      linea
+      usado
+      disponible
+      bloqueado
+      bloqueoManual
+      motivoBloqueo
+    }
+    activo
+    version
+  }
+}
