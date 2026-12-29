@@ -1,0 +1,34 @@
+# Secretos y certificados (PLT-R5: nunca en git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+secrets/
+certs/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+coverage/
+out-tsc/
+
+# Playwright y Lighthouse
+test-results/
+playwright-report/
+.lighthouseci/
+
+# Datos locales
+tmp/
+
+# IDE / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
