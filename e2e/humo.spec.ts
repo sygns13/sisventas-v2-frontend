@@ -44,7 +44,10 @@ test('la CSP impide un script en línea', async ({ page }) => {
 });
 
 test('sin violaciones de accesibilidad', async ({ page }) => {
-  await simularIdp(page, { establecimientos: ['Tienda Centro', 'Almacén Norte'] });
+  await simularIdp(page, {
+    empresas: { 'Empresa Uno S.A.C.': ['empresa-owner'], 'Empresa Dos S.A.C.': ['vendedor'] },
+    establecimientos: ['Tienda Centro', 'Almacén Norte'],
+  });
   const sinViolaciones = async () => {
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -52,10 +55,16 @@ test('sin violaciones de accesibilidad', async ({ page }) => {
     expect(violations).toEqual([]);
   };
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: '¿En qué empresa' })).toBeVisible();
+  await sinViolaciones();
+  await page.getByRole('button', { name: 'Empresa Uno' }).click();
   await expect(page.getByRole('heading', { name: '¿En qué establecimiento' })).toBeVisible();
   await sinViolaciones();
   await page.getByRole('button', { name: 'Almacén Norte' }).click();
   await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
+  await sinViolaciones();
+  await page.goto('/perfil');
+  await expect(page.getByRole('heading', { name: 'Tu cuenta' })).toBeVisible();
   await sinViolaciones();
 });
 
