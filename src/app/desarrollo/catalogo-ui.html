@@ -84,6 +84,8 @@
       Anular venta
     </button>
     <span data-prueba="motivo">{{ motivo() }}</span>
+    <button pButton type="button" (click)="cliente.abrir()">Alta rápida de cliente</button>
+    <span data-prueba="cliente">{{ elegido() }}</span>
   </div>
   <sv-dialogo-motivo
     titulo="Anular F001-00000412"
@@ -93,6 +95,7 @@
     [(visible)]="dialogo"
     (confirmado)="confirmar($event)"
   />
+  <sv-alta-cliente #cliente (elegido)="elegido.set($event)" />
 </section>
 
 <sv-tarjeta-totales

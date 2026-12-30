@@ -16,6 +16,7 @@ const configuracion = {
   idpEmisor: 'https://auth.ejemplo.test/realms/sisventas',
   idpClienteId: 'sisventas-spa',
 };
+const VACIO = { total: 0, items: [] };
 const apollo = { query: vi.fn() };
 const navegador = { ir: vi.fn(), recargar: vi.fn() };
 let sesion: ReturnType<typeof sesionFalsa>;
@@ -77,8 +78,8 @@ it('Inicio en el shell, con empresa, usuario, rol y establecimiento', async () =
 });
 
 it.each(MENU.flatMap((grupo) => grupo.items))('$ruta abre $etiqueta', async (item) => {
-  const productos = { total: 0, items: [] };
-  apollo.query.mockReturnValue(of({ data: { ...contextoFalso(), productos } }));
+  const data = { ...contextoFalso(), productos: VACIO, clientes: VACIO };
+  apollo.query.mockReturnValue(of({ data }));
   const raiz = await abrir(item.ruta);
   expect(h1(raiz)).toBe(item.etiqueta);
   expect(raiz.querySelector('[aria-current=page]')?.textContent).toBe(item.etiqueta);
@@ -106,7 +107,8 @@ it.each([
 });
 
 it('varios establecimientos: elige antes de entrar, vuelve a su ruta y lo recuerda', async () => {
-  apollo.query.mockReturnValue(of({ data: contextoFalso(['Tienda Centro', 'Almacén Norte']) }));
+  const data = { ...contextoFalso(['Tienda Centro', 'Almacén Norte']), clientes: VACIO };
+  apollo.query.mockReturnValue(of({ data }));
   const raiz = await abrir('/clientes');
   expect(h1(raiz)).toBe('¿En qué establecimiento estás?');
   pulsar(raiz, 'Almacén Norte');

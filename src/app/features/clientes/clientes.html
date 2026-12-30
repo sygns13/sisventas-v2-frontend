@@ -1,0 +1,168 @@
+<sv-encabezado-pagina area="Gestión" titulo="Clientes">
+  <div class="sv-filtros">
+    <sv-buscador ejemplo="Razón social, RUC o DNI" [(busqueda)]="busqueda" />
+    <label
+      >Estado
+      <select #est class="sv-select" (change)="estado.set($any(est.value))">
+        <option value="activos">Activos</option>
+        <option value="inactivos">Inactivos</option>
+        <option value="todos">Todos</option>
+      </select>
+    </label>
+    @if (puedeEditar) {
+      <button pButton type="button" (click)="dialogo.abrir(null)">Nuevo cliente</button>
+    }
+  </div>
+</sv-encabezado-pagina>
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema
+  [problema]="cambio.rechazo()?.problema ?? null"
+  [sueltos]="cambio.rechazo()?.sueltos ?? []"
+/>
+<div class="columnas">
+  <section class="sv-panel" aria-label="Lista de clientes">
+    <sv-tabla-paginada
+      etiqueta="Lista de clientes"
+      vacio="No hay clientes con esos filtros."
+      [columnas]="columnas"
+      [filas]="filas()"
+      [total]="consulta.datos()?.clientes?.total ?? 0"
+      [cargando]="consulta.cargando()"
+      [(pagina)]="pagina"
+    >
+      <ng-template svCelda="cliente" let-fila>
+        <button
+          type="button"
+          class="sv-fila"
+          [attr.aria-pressed]="fila.id === elegidoId()"
+          (click)="elegir(fila.id)"
+        >
+          {{ fila.nombre }}
+          <span class="codigo">{{ documento(fila) }}{{ fila.activo ? '' : ' · Inactivo' }}</span>
+        </button>
+      </ng-template>
+      <ng-template svCelda="condicion" let-fila>
+        <sv-chip-estado
+          [texto]="condicion(fila.condicionSunat).texto"
+          [tipo]="condicion(fila.condicionSunat).tipo"
+        />
+      </ng-template>
+      <ng-template svCelda="credito" let-fila>
+        @switch (estadoCredito(fila.credito)) {
+          @case ('contado') {
+            <span class="tenue">Solo contado</span>
+          }
+          @case ('bloqueado') {
+            <span class="bloqueado">Bloqueado</span>
+          }
+          @default {
+            {{ fila.credito.usado | svImporte }} de {{ fila.credito.linea | svImporte }}
+            <div class="barra" aria-hidden="true">
+              <div [style.width.%]="porcentajeUsado(fila.credito)"></div>
+            </div>
+          }
+        }
+      </ng-template>
+    </sv-tabla-paginada>
+  </section>
+
+  @if (elegidoId()) {
+    <aside class="sv-panel" aria-label="Cliente seleccionado" [attr.aria-busy]="detalle.cargando()">
+      @if (detalle.fallo()) {
+        <sv-fallo-carga (reintentar)="detalle.recargar()" />
+      }
+      @if (cliente(); as c) {
+        <div class="titulo">
+          <h2>{{ c.nombre }}</h2>
+          <span class="sv-tenue"
+            >{{ documento(c) }}{{ c.direccion ? ' · ' + c.direccion : '' }}</span
+          >
+          <div class="chips">
+            <sv-chip-estado [texto]="chipDetalle(c).texto" [tipo]="chipDetalle(c).tipo" />
+            @if (!c.activo) {
+              <sv-chip-estado texto="Inactivo" />
+            }
+          </div>
+          @if (esRuc(c)) {
+            <span class="sv-tenue">{{
+              consultadaEn() ? 'Condición al ' + consultadaEn() : 'Condición sin consultar'
+            }}</span>
+          }
+        </div>
+        <div>
+          <h3>Crédito</h3>
+          @if (estadoCredito(c.credito) === 'libre') {
+            <div class="importes">
+              <div>
+                <span>Línea</span><strong>{{ c.credito.linea | svImporte }}</strong>
+              </div>
+              <div>
+                <span>Usado</span><strong>{{ c.credito.usado | svImporte }}</strong>
+              </div>
+              <div>
+                <span>Disponible</span><strong>{{ c.credito.disponible | svImporte }}</strong>
+              </div>
+            </div>
+          } @else {
+            <p>{{ notaCredito(c.credito) }}</p>
+          }
+        </div>
+        @if (!c.esClientesVarios) {
+          <div>
+            <h3>Contacto</h3>
+            <dl>
+              <dt>Correo</dt>
+              <dd>
+                @for (correo of c.correos; track correo) {
+                  <div>{{ correo }}</div>
+                } @empty {
+                  Sin registrar
+                }
+              </dd>
+              <dt>Teléfono</dt>
+              <dd>{{ c.telefono ?? 'Sin registrar' }}</dd>
+            </dl>
+          </div>
+          @if (puedeEditar) {
+            <div class="acciones">
+              <button pButton type="button" (click)="dialogo.abrir(c)">Editar datos</button>
+              @if (esRuc(c)) {
+                <button
+                  pButton
+                  type="button"
+                  severity="secondary"
+                  [disabled]="cambio.ocupado()"
+                  (click)="actualizarCondicion(c)"
+                >
+                  Actualizar condición
+                </button>
+              }
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [disabled]="cambio.ocupado()"
+                (click)="alternar(c)"
+              >
+                {{ c.activo ? 'Desactivar' : 'Activar' }}
+              </button>
+            </div>
+          }
+        }
+      } @else if (detalle.cargando()) {
+        <p>Cargando…</p>
+      }
+      <p class="sv-tenue" role="status">{{ aviso() }}</p>
+    </aside>
+  }
+</div>
+
+<sv-dialogo-cliente
+  #dialogo
+  (guardado)="guardado($event)"
+  (existente)="elegir($event)"
+  (rechazado)="rechazado($event)"
+/>

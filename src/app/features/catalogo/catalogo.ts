@@ -19,7 +19,7 @@ import { FalloCarga } from '../../ui/fallo-carga';
 import { ImportePipe } from '../../ui/importe.pipe';
 import { Secciones } from '../../ui/secciones';
 import { Celda, Columna, TablaPaginada } from '../../ui/tabla-paginada';
-import { ACTIVO, Estado } from './filtros';
+import { ACTIVO, Estado } from '../filtros';
 import { SECCIONES_CATALOGO } from './secciones';
 
 type Fila = Catalogo_ListadoQuery['productos']['items'][number];

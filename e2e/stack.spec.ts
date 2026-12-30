@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { expect, Locator, Page, test } from '@playwright/test';
 import { cerrarSesiones, configurarTotp, escribirClave, IDP, preparar } from './keycloak';
 
@@ -351,7 +351,72 @@ test.describe('administrador de B', () => {
     await page.getByRole('button', { name: 'Desactivar' }).click();
     await expect(page.getByRole('button', { name: 'Activar' })).toBeVisible();
   });
+
+  test('cliente con RUC: consulta a SUNAT, crédito, condición en segundo plano y repetido', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ingresar(page, 'admin-b@b.test', '/clientes');
+    const dialogo = page.getByRole('dialog');
+    const numero = dialogo.getByRole('textbox', { name: 'Número' });
+    const nombre = dialogo.getByRole('textbox', { name: 'Nombre' });
+    const guardar = dialogo.getByRole('button', { name: 'Guardar' });
+    const nuevo = async (ruc: string) => {
+      await page.getByRole('button', { name: 'Nuevo cliente' }).click();
+      await numero.fill(ruc);
+    };
+    const detalle = page.getByRole('complementary');
+    const buscar = page.getByRole('searchbox', { name: 'Buscar' });
+    const desactivar = async () => {
+      await detalle.getByRole('button', { name: 'Desactivar' }).click();
+      await expect(detalle.getByRole('button', { name: 'Activar' })).toBeVisible();
+    };
+
+    // La consulta completa los datos, y el alta ya nace con su condición y su línea
+    const habido = rucSimulado('10');
+    await nuevo(habido);
+    await dialogo.getByRole('button', { name: 'Consultar SUNAT' }).click();
+    await expect(dialogo.getByRole('status')).toHaveText('En SUNAT: Activo · Habido');
+    await expect(nombre).toHaveValue(`EMPRESA SIMULADA ${habido.slice(2, 10)} S.A.C.`);
+    await dialogo.getByRole('textbox', { name: 'Línea de crédito' }).fill('1500');
+    await guardar.click();
+    await expect(dialogo).toBeHidden();
+    await expect(detalle).toContainText(`RUC ${habido} · AV. SIMULADA NRO 123`);
+    await expect(detalle).toContainText('Activo · Habido');
+    await expect(detalle).toContainText('DisponibleS/ 1,500.00');
+    await buscar.fill(habido);
+    await expect(page.getByRole('row')).toHaveCount(2);
+    await expect(page.getByRole('row').nth(1)).toContainText('S/ 0.00 de S/ 1,500.00');
+
+    // El mismo RUC otra vez: ofrece el que ya existe
+    await nuevo(habido);
+    await nombre.fill('Repetido');
+    await guardar.click();
+    await expect(numero).toHaveAccessibleDescription(/Ya existe un cliente/);
+    await dialogo.getByRole('button', { name: 'Ver el cliente existente' }).click();
+    await expect(dialogo).toBeHidden();
+    await desactivar();
+
+    // Sin consultar antes, la condición llega sola; un no habido queda sin crédito
+    const noHabido = rucSimulado('01');
+    await nuevo(noHabido);
+    await nombre.fill('E2E SPA no habido');
+    await dialogo.getByRole('textbox', { name: 'Línea de crédito' }).fill('500');
+    await guardar.click();
+    await expect(dialogo).toBeHidden();
+    await expect(detalle).toContainText('E2E SPA no habido');
+    await expect(detalle).toContainText('Activo · No habido', { timeout: 15_000 });
+    await expect(detalle).toContainText('Línea de S/ 500.00 bloqueada mientras figure');
+    await desactivar();
+  });
 });
+
+/** RUC inventado de `simulador-ruc`: los dígitos 9 y 10 dicen qué responde (01, no habido; 10, habido). */
+function rucSimulado(caso: string): string {
+  const base = `20${String(randomInt(1e6)).padStart(6, '0')}${caso}`;
+  const suma = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((s, peso, i) => s + peso * Number(base[i]), 0);
+  return `${base}${(11 - (suma % 11)) % 10}`;
+}
 
 test('dos empresas: elige, cambia sin contraseña y la otra pestaña la sigue', async ({
   page,

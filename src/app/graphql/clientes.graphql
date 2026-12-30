@@ -61,3 +61,15 @@ query Clientes_Detalle($id: ID!) {
     version
   }
 }
+
+# Catálogo 06, para elegir y validar el documento.
+query Clientes_TiposDocumento {
+  tiposDocumentoIdentidad {
+    codigo
+    abreviatura
+    descripcion
+    longitudMin
+    longitudMax
+    soloDigitos
+  }
+}

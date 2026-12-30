@@ -32,7 +32,8 @@ Requiere Node 24, `task`, `gitleaks` y Docker. `npm ci --ignore-scripts` (sin sc
   - Formularios: *reactive forms* tipados; cada control dentro de `<sv-campo>` (etiqueta, ayuda, errores y ARIA). Un 422 se reparte con `aplicarProblema()`.
   - Elegir de un listado del servidor: `<sv-selector [buscar]>` (`multiple` para varios), con las búsquedas de `features/opciones.ts`; alta o edición corta: `<sv-dialogo-formulario>`; pantallas hermanas de un área: `<sv-secciones>`.
   - Importes y cantidades: `<sv-campo-numerico>`, `svImporte` y `restarDecimales`; texto decimal, nunca `number`. Un control inválido conserva lo escrito: comprobar `valid` antes de calcular con él.
-  - Listados: `sv-buscador` + `sv-tabla-paginada`, con `pagina` como `linkedSignal` de la búsqueda.
+  - Listados: `sv-buscador` + `sv-tabla-paginada`, con `pagina` como `linkedSignal` de la búsqueda. Con el detalle al lado, sus estilos salen de `features/_listado-detalle.scss`; el filtro de estado, de `features/filtros.ts`.
+- **Clientes**: Nueva venta (T9) reutiliza `<sv-alta-cliente>` (`abrir()`, `(elegido)` con el id; el existente puede estar inactivo). El documento se valida como en `libs-go/peru`: si allí cambia una regla, cambiar `features/clientes/documento.ts`.
 - **`shell/`**: `menu.ts` declara ítems, permiso y módulo. Cada ruta del menú muestra "En construcción" hasta que su pantalla se declara antes en `app.routes.ts`. Un `input()` ligado a `data` de una ruta recibe `undefined` si falta, no su valor por defecto.
 - `main.ts` lee `/config.json` antes de arrancar Angular (token `CONFIGURACION`). Nada por ambiente se compila; no hay `environment.ts`.
 - **Contratos** (`contratos/`, fijados en `contratos.lock` por tag de `../contratos`): `esquema.graphql` sale del supergrafo del Release y `openapi/` del tag. No se editan a mano.

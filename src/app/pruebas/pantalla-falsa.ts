@@ -24,7 +24,7 @@ export async function abrirPantalla<T>(
   {
     datos,
     servicios = [],
-    permisos = ['catalogo:editar', 'precios:editar'],
+    permisos = ['catalogo:editar', 'precios:editar', 'clientes:editar', 'clientes:credito'],
     entradas = {},
   }: {
     readonly datos: Datos;

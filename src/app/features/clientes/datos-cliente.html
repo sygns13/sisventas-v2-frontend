@@ -1,0 +1,76 @@
+@if (catalogo.consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="catalogo.consulta.recargar()" />
+}
+<ng-container [formGroup]="formulario()">
+  <div class="documento">
+    <sv-campo etiqueta="Tipo de documento">
+      <select class="sv-select" formControlName="tipoDocumento" (change)="cambiarTipo()">
+        @for (opcion of tipos(); track opcion.codigo) {
+          <option [value]="opcion.codigo">{{ opcion.abreviatura }}</option>
+        }
+      </select>
+    </sv-campo>
+    <sv-campo etiqueta="Número">
+      <input
+        pInputText
+        formControlName="numeroDocumento"
+        autocomplete="off"
+        (input)="olvidarConsulta()"
+      />
+    </sv-campo>
+    @if (esRuc()) {
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [disabled]="consulta.ocupado()"
+        (click)="consultarSunat()"
+      >
+        {{ consulta.ocupado() ? 'Consultando…' : 'Consultar SUNAT' }}
+      </button>
+    }
+  </div>
+  <p class="sv-tenue" role="status">{{ hallado() && 'En SUNAT: ' + hallado() }}</p>
+  <sv-resumen-problema [problema]="problema()" [sueltos]="consulta.rechazo()?.sueltos ?? []" />
+
+  <sv-campo etiqueta="Nombre o razón social">
+    <input pInputText formControlName="nombre" autocomplete="off" />
+  </sv-campo>
+  <sv-campo etiqueta="Dirección" opcional>
+    <input pInputText formControlName="direccion" autocomplete="off" />
+  </sv-campo>
+  @for (correo of correos(); track correo; let i = $index, primero = $first) {
+    <div class="correo">
+      <sv-campo
+        [etiqueta]="primero ? 'Correo' : 'Correo ' + (i + 1)"
+        opcional
+        [ayuda]="primero ? 'Para enviarle el comprobante.' : undefined"
+      >
+        <input pInputText type="email" [formControl]="correo" autocomplete="off" />
+      </sv-campo>
+      @if (!primero) {
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [attr.aria-label]="'Quitar correo ' + (i + 1)"
+          (click)="quitarCorreo(i)"
+        >
+          Quitar
+        </button>
+      }
+    </div>
+  }
+  @if (correos().length < maximo()) {
+    <div>
+      <button pButton type="button" severity="secondary" (click)="agregarCorreo()">
+        Agregar correo
+      </button>
+    </div>
+  }
+  @if (!minimos()) {
+    <sv-campo etiqueta="Teléfono" opcional>
+      <input pInputText type="tel" formControlName="telefono" autocomplete="off" />
+    </sv-campo>
+  }
+</ng-container>

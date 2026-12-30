@@ -29,7 +29,7 @@ import { ResumenProblema } from '../../ui/resumen-problema';
 import { Secciones } from '../../ui/secciones';
 import { Celda, Columna, TablaPaginada } from '../../ui/tabla-paginada';
 import { conTexto } from '../../ui/validadores';
-import { ACTIVO, Estado } from './filtros';
+import { ACTIVO, Estado } from '../filtros';
 import { comandosDe, DEFINICIONES, Maestro, Recurso } from './maestros.definicion';
 import { SECCIONES_CATALOGO } from './secciones';
 

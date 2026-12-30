@@ -1,0 +1,57 @@
+<sv-dialogo-formulario
+  [titulo]="previo() ? 'Editar cliente' : 'Nuevo cliente'"
+  ancho="620px"
+  [ocupado]="comando.ocupado()"
+  [(visible)]="visible"
+  (guardar)="guardar()"
+>
+  @if (visible()) {
+    <sv-datos-cliente [formulario]="datos" />
+  }
+  @if (puedeCredito) {
+    <fieldset [formGroup]="credito">
+      <legend>Crédito</legend>
+      <div class="sv-rejilla">
+        <sv-campo etiqueta="Línea de crédito" ayuda="Con 0, solo ventas al contado.">
+          <sv-campo-numerico formControlName="lineaCredito" />
+        </sv-campo>
+        <label class="sv-casilla">
+          <input type="checkbox" formControlName="creditoBloqueado" />
+          Bloquear el crédito
+        </label>
+      </div>
+    </fieldset>
+    @if (datos.controls.tipoDocumento.value === '6') {
+      <fieldset [formGroup]="condicion">
+        <legend>Condición SUNAT</legend>
+        <div class="sv-rejilla">
+          <sv-campo
+            etiqueta="Registrar a mano"
+            ayuda="La próxima consulta a SUNAT la reemplaza. Un no habido no compra al crédito."
+          >
+            <select class="sv-select" formControlName="condicionSunat">
+              <option value="">No registrar</option>
+              <option value="HABIDO">Habido</option>
+              <option value="NO_HABIDO">No habido</option>
+              <option value="DESCONOCIDO">Desconocida</option>
+            </select>
+          </sv-campo>
+          @if (condicion.controls.condicionSunat.value) {
+            <sv-campo etiqueta="Estado" opcional ayuda="Como en el padrón: ACTIVO, BAJA…">
+              <input pInputText formControlName="estadoContribuyente" autocomplete="off" />
+            </sv-campo>
+          }
+        </div>
+      </fieldset>
+    }
+  }
+  <sv-resumen-problema
+    [problema]="comando.rechazo()?.problema ?? null"
+    [sueltos]="comando.rechazo()?.sueltos ?? []"
+  />
+  @if (comando.rechazo()?.problema?.clienteId; as id) {
+    <button pButton svAccion type="button" severity="secondary" (click)="verExistente(id)">
+      Ver el cliente existente
+    </button>
+  }
+</sv-dialogo-formulario>

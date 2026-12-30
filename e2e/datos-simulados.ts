@@ -1,4 +1,4 @@
-// Datos de docs/v2/disenos (catalogo y precios-promociones), para las capturas y Lighthouse sin el stack (R567). Sin signos
+// Datos de docs/v2/disenos (catalogo, precios-promociones y clientes), para las capturas y Lighthouse sin el stack (R567). Sin signos
 // fuera de las fuentes propias (≥, ←): los dibujaría la del sistema, distinta en la CI.
 
 const id = (tipo: string, n: number) =>
@@ -177,6 +177,56 @@ const PROMOCIONES = [
   ),
 ];
 
+const tipoDocumento = (
+  codigo: string,
+  abreviatura: string,
+  longitudMin: number | null,
+  longitudMax: number | null,
+) => ({
+  codigo,
+  abreviatura,
+  descripcion: abreviatura,
+  longitudMin,
+  longitudMax,
+  soloDigitos: longitudMin !== null,
+});
+const DNI = tipoDocumento('1', 'DNI', 8, 8);
+const RUC = tipoDocumento('6', 'RUC', 11, 11);
+
+const CLIENTES = (
+  [
+    ['Comercial Andina S.A.C.', RUC, '20600000001', 'HABIDO', '10000', '3540', '6460', null],
+    ['Distribuidora Rímac E.I.R.L.', RUC, '20600000002', 'HABIDO', '0', '0', '0', 'SIN_LINEA'],
+    ['Inversiones Pacífico S.A.', RUC, '20600000003', 'NO_HABIDO', '5000', '0', '0', 'NO_HABIDO'],
+    ['Ferretería Los Olivos S.A.C.', RUC, '20600000004', 'HABIDO', '4000', '1200', '2800', null],
+    ['Juan Pérez Rojas', DNI, '40000001', 'NO_APLICA', '0', '0', '0', 'SIN_LINEA'],
+  ] as const
+).map(([nombre, tipo, numero, condicion, linea, usado, disponible, motivoBloqueo], i) => ({
+  id: id('5', i),
+  tipoDocumento: tipo,
+  numeroDocumento: numero,
+  nombre,
+  nombreComercial: null,
+  direccion: 'Av. Argentina 123, Lima',
+  ubigeo: '150101',
+  correos: ['compras@cliente.example'],
+  telefono: '014445566',
+  esClientesVarios: false,
+  condicionSunat: condicion,
+  estadoContribuyente: tipo === RUC ? 'ACTIVO' : null,
+  condicionConsultadaEn: tipo === RUC ? '2026-11-11T15:00:00Z' : null,
+  credito: {
+    linea,
+    usado,
+    disponible,
+    bloqueado: motivoBloqueo !== null,
+    bloqueoManual: false,
+    motivoBloqueo,
+  },
+  activo: true,
+  version: 1,
+}));
+
 interface Filtro {
   readonly buscar?: string | null;
   readonly categoriaId?: string | null;
@@ -243,6 +293,19 @@ export const RAIZ = {
     return { total: items.length, pagina: 0, tamano: 50, items };
   },
   promociones: PROMOCIONES,
+  clientes: ({ buscar, ...filtro }: Filtro) =>
+    pagina(
+      CLIENTES.filter((c) => contiene(`${c.nombre} ${c.numeroDocumento}`, buscar)),
+      filtro,
+    ),
+  cliente: ({ id }: { id: string }) => CLIENTES.find((c) => c.id === id) ?? null,
+  tiposDocumentoIdentidad: [
+    tipoDocumento('0', 'DOC.TRIB.NO.DOM', null, null),
+    DNI,
+    tipoDocumento('4', 'CARNET EXT.', null, 12),
+    RUC,
+    tipoDocumento('7', 'PASAPORTE', null, 12),
+  ],
   politicaDescuento: [
     ['empresa-owner', null],
     ['empresa-admin', null],

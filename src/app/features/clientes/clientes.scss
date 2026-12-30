@@ -1,0 +1,65 @@
+@use '../listado-detalle';
+
+p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sv-texto-2);
+
+  &:empty {
+    display: none;
+  }
+}
+.tenue {
+  color: var(--sv-texto-3);
+}
+.bloqueado {
+  font-weight: 600;
+  color: var(--sv-chip-advertencia-fg);
+}
+.barra {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--sv-border-suave);
+
+  div {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--sv-primary);
+  }
+}
+.chips,
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.importes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    border-radius: var(--sv-radius-control);
+    background: var(--sv-bg);
+  }
+  div:last-child {
+    grid-column: 1 / -1;
+  }
+  span {
+    font-size: 12px;
+    color: var(--sv-texto-3);
+  }
+  strong {
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+dd {
+  overflow-wrap: anywhere;
+}
