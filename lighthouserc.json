@@ -1,9 +1,9 @@
 {
   "ci": {
     "collect": {
-      "url": ["http://127.0.0.1:58080/sesion-expirada"],
+      "url": ["http://127.0.0.1:58080/sesion-expirada", "http://127.0.0.1:58081/catalogo"],
       "numberOfRuns": 3,
-      "settings": { "preset": "desktop", "chromeFlags": "--headless=new" }
+      "settings": { "preset": "desktop" }
     },
     "assert": {
       "assertions": {

@@ -1,0 +1,98 @@
+<sv-encabezado-pagina area="Catálogo" [titulo]="definicion().titulo">
+  <div class="sv-filtros">
+    <sv-buscador ejemplo="Nombre" [(busqueda)]="busqueda" />
+    <label
+      >Estado
+      <select #est class="sv-select" (change)="estado.set($any(est.value))">
+        <option value="todos">Todos</option>
+        <option value="activos">Activos</option>
+        <option value="inactivos">Inactivos</option>
+      </select>
+    </label>
+    @if (puedeEditar) {
+      <button pButton type="button" (click)="abrir(null)">{{ definicion().nuevo }}</button>
+    }
+  </div>
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Catálogo" [secciones]="secciones" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema
+  [problema]="cambio.rechazo()?.problema ?? null"
+  [sueltos]="cambio.rechazo()?.sueltos ?? []"
+/>
+<section class="sv-panel" [attr.aria-label]="definicion().titulo">
+  <sv-tabla-paginada
+    [etiqueta]="definicion().titulo"
+    [columnas]="columnas()"
+    [filas]="consulta.datos()?.maestros?.items ?? []"
+    [total]="consulta.datos()?.maestros?.total ?? 0"
+    [cargando]="consulta.cargando()"
+    [(pagina)]="pagina"
+  >
+    <ng-template svCelda="nombre" let-fila>
+      @if (puedeEditar) {
+        <button type="button" class="sv-fila" (click)="abrir(fila)">{{ fila.nombre }}</button>
+      } @else {
+        {{ fila.nombre }}
+      }
+    </ng-template>
+    <ng-template svCelda="estado" let-fila>
+      <sv-chip-estado
+        [texto]="fila.activo ? 'Activo' : 'Inactivo'"
+        [tipo]="fila.activo ? 'ok' : 'neutro'"
+      />
+    </ng-template>
+    <ng-template svCelda="acciones" let-fila>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [attr.aria-label]="(fila.activo ? 'Desactivar ' : 'Activar ') + fila.nombre"
+        [disabled]="cambio.ocupado()"
+        (click)="alternar(fila)"
+      >
+        {{ fila.activo ? 'Desactivar' : 'Activar' }}
+      </button>
+    </ng-template>
+  </sv-tabla-paginada>
+</section>
+
+<sv-dialogo-formulario
+  [titulo]="editado() ? definicion().editar : definicion().nuevo"
+  [ocupado]="guardado.ocupado()"
+  [(visible)]="dialogo"
+  (guardar)="guardar()"
+>
+  <ng-container [formGroup]="formulario">
+    <sv-campo etiqueta="Nombre">
+      <input pInputText formControlName="nombre" autocomplete="off" />
+    </sv-campo>
+    @if (esUnidad()) {
+      <sv-campo etiqueta="Abreviatura">
+        <input pInputText formControlName="abreviatura" autocomplete="off" />
+      </sv-campo>
+      <sv-campo etiqueta="Código SUNAT" ayuda="Catálogo 03: la unidad que va en el comprobante.">
+        <select class="sv-select" formControlName="codigoSunat">
+          <option value="">Elige un código</option>
+          @for (unidad of sunat.datos()?.unidadesSunat; track unidad.codigo) {
+            <option [value]="unidad.codigo">{{ unidad.codigo }} · {{ unidad.descripcion }}</option>
+          }
+        </select>
+      </sv-campo>
+      <sv-campo
+        etiqueta="Factor sugerido"
+        opcional
+        ayuda="Unidades base que contiene; se propone al asignarla a un producto."
+      >
+        <sv-campo-numerico tipo="cantidad" mayorQueCero formControlName="factorSugerido" />
+      </sv-campo>
+    }
+  </ng-container>
+  <sv-resumen-problema
+    [problema]="guardado.rechazo()?.problema ?? null"
+    [sueltos]="guardado.rechazo()?.sueltos ?? []"
+  />
+</sv-dialogo-formulario>

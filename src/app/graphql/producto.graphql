@@ -1,0 +1,82 @@
+# Nuevo y editar producto (04-catalogo §7).
+query Producto_Detalle($id: ID!) {
+  producto(id: $id) {
+    id
+    codigo
+    nombre
+    descripcion
+    categoria {
+      id
+      nombre
+    }
+    marca {
+      id
+      nombre
+    }
+    presentacion {
+      id
+      nombre
+    }
+    afectacionIgv {
+      codigo
+    }
+    codigoTasa
+    icbper
+    isc {
+      sistema
+      tasa
+      monto
+      precioSugerido
+    }
+    codigoProductoSunat
+    controlaLotes
+    stockMinimo
+    ubicacion
+    activo
+    version
+    unidades {
+      id
+      factor
+      esBase
+      codigoBarras
+      unidadMedida {
+        id
+        nombre
+      }
+    }
+  }
+}
+
+query Producto_Opciones {
+  afectacionesIgv {
+    codigo
+    descripcion
+    gratuita
+  }
+  tasasImpuesto {
+    id
+    codigoTributo
+    nombre
+  }
+  listasPrecios(activo: true) {
+    id
+    nombre
+    incluyeImpuesto
+    predeterminada
+  }
+}
+
+# Precio de cada unidad en la lista predeterminada.
+query Producto_Precios($id: ID!, $listaId: ID!) {
+  producto(id: $id) {
+    id
+    unidades {
+      id
+      precio(listaId: $listaId) {
+        valorUnitario
+        precioConImpuesto
+        derivado
+      }
+    }
+  }
+}

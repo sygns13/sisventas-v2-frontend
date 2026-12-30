@@ -9,11 +9,15 @@ import { Campo } from '../ui/campo';
 import { CampoNumerico } from '../ui/campo-numerico';
 import { ChipEstado, TipoChip } from '../ui/chip-estado';
 import { restarDecimales } from '../ui/decimal';
+import { DialogoFormulario } from '../ui/dialogo-formulario';
 import { DialogoMotivo } from '../ui/dialogo-motivo';
 import { EncabezadoPagina } from '../ui/encabezado-pagina';
+import { FalloCarga } from '../ui/fallo-carga';
 import { ImportePipe } from '../ui/importe.pipe';
 import { aplicarProblema, Problema } from '../ui/problema';
 import { ResumenProblema } from '../ui/resumen-problema';
+import { Secciones } from '../ui/secciones';
+import { Buscar, Opcion, Selector } from '../ui/selector';
 import { Celda, Columna, TablaPaginada } from '../ui/tabla-paginada';
 import { TarjetaTotales } from '../ui/tarjeta-totales';
 import { soloDigitos } from '../ui/validadores';
@@ -38,10 +42,14 @@ const CHIP: Record<string, TipoChip> = { Activo: 'ok', 'Stock bajo': 'advertenci
     CampoNumerico,
     Celda,
     ChipEstado,
+    DialogoFormulario,
     DialogoMotivo,
     EncabezadoPagina,
+    FalloCarga,
     ImportePipe,
     ResumenProblema,
+    Secciones,
+    Selector,
     TablaPaginada,
     TarjetaTotales,
   ],
@@ -100,6 +108,24 @@ export class CatalogoUi {
     { etiqueta: 'Op. gravada', importe: '2048.20' },
     { etiqueta: 'IGV (18 %)', importe: '368.68' },
   ];
+
+  protected readonly secciones = [
+    { etiqueta: 'Componentes', ruta: '/_ui' },
+    { etiqueta: 'Otra sección', ruta: '/' },
+  ];
+  protected readonly buscar: Buscar = (texto) =>
+    Promise.resolve(
+      PRODUCTOS.filter((p) => p.nombre.toLowerCase().includes(texto.toLowerCase())).map(
+        ({ codigo, nombre }) => ({ id: codigo, nombre, detalle: codigo }),
+      ),
+    );
+  protected readonly uno = new FormControl<Opcion | null>(null, Validators.required);
+  protected readonly varios = new FormControl<readonly Opcion[]>(
+    [{ id: 'TON-LN-01', nombre: 'Tóner láser negro' }],
+    { nonNullable: true },
+  );
+  protected readonly marca = new FormControl('', { nonNullable: true });
+  protected readonly alta = signal(false);
 
   protected readonly dialogo = signal(false);
   protected readonly motivo = signal('');

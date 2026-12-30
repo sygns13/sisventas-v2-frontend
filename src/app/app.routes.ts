@@ -69,6 +69,17 @@ export const routes: Routes = [
       },
       // Las pantallas (T5 a T13) se declaran aquí, antes de las rutas en construcción del menú, cada una con su permiso
       // y módulo en `data` (Acceso)
+      {
+        path: 'catalogo',
+        data: { permiso: 'catalogo:leer' } satisfies Acceso,
+        loadChildren: () =>
+          import('./features/catalogo/catalogo.routes').then((m) => m.rutasCatalogo),
+      },
+      {
+        path: 'precios',
+        data: { permiso: 'precios:leer' } satisfies Acceso,
+        loadChildren: () => import('./features/precios/precios.routes').then((m) => m.rutasPrecios),
+      },
       enConstruccion('configuracion/modulos', 'Módulos', 'Configuración', {
         permiso: 'organizacion:configurar',
       }),

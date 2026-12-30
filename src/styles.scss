@@ -101,6 +101,11 @@ h2 {
 a {
   color: var(--sv-primary);
 
+  // Un enlace con aspecto de botón
+  &.p-button {
+    text-decoration: none;
+  }
+
   &:hover {
     color: var(--sv-primary-hover);
   }
@@ -108,6 +113,7 @@ a {
 
 // sv-campo marca el control con error; también los que PrimeNG no ve como inválidos
 input[aria-invalid='true'],
+select[aria-invalid='true'],
 textarea[aria-invalid='true'] {
   border-color: var(--sv-peligro);
 }
@@ -115,4 +121,97 @@ textarea[aria-invalid='true'] {
 :focus-visible {
   outline: 2px solid var(--sv-primary);
   outline-offset: 2px;
+}
+
+// Piezas comunes de las pantallas de features/
+.sv-pagina {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sv-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 20px 24px;
+  border: 1px solid var(--sv-border);
+  border-radius: var(--sv-radius);
+  background: var(--sv-surface);
+}
+
+.sv-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.sv-filtros label:has(select) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sv-texto-2);
+}
+
+.sv-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+  gap: 16px 24px;
+}
+
+select.sv-select {
+  box-sizing: border-box;
+  height: 44px;
+  min-width: 140px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--sv-border-campo);
+  border-radius: var(--sv-radius-control);
+  background: var(--sv-surface);
+  color: var(--sv-texto);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.sv-casilla {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--sv-primary);
+  }
+}
+
+// Nombre de una fila que abre su detalle
+button.sv-fila {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sv-primary-fuerte);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sv-tenue {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--sv-texto-3);
 }

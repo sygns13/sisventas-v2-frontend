@@ -2,13 +2,20 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page, Route } from '@playwright/test';
+import { buildSchema, graphql as ejecutar } from 'graphql';
+import { RAIZ } from './datos-simulados.ts';
 
-// Keycloak y /graphql simulados, para probar la imagen y los componentes sin el stack (R567). El flujo real, con
-// contraseña, TOTP y rotación, está en stack.spec.ts.
+// Keycloak y /graphql simulados, para probar la imagen y los componentes sin el stack (R567): en Playwright, con
+// simularIdp(); en scripts/lighthouse.mjs, con crearSimulador() detrás de un servidor. El flujo real, con contraseña, TOTP
+// y rotación, está en stack.spec.ts.
 
 const OPERACIONES = JSON.parse(
   readFileSync(join(import.meta.dirname, '../operaciones/operaciones.json'), 'utf8'),
 ) as Record<string, string>;
+
+const ESQUEMA = buildSchema(
+  readFileSync(join(import.meta.dirname, '../contratos/esquema.graphql'), 'utf8'),
+);
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const JWK = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
@@ -26,8 +33,19 @@ export interface Opciones {
   readonly apagados?: readonly string[];
 }
 
-/** Devuelve el registro de lo que pidió el SPA. */
-export async function simularIdp(contexto: BrowserContext | Page, opciones: Opciones = {}) {
+export interface Peticion {
+  readonly metodo: string;
+  readonly url: string;
+  readonly cuerpo: string;
+}
+export interface Respuesta {
+  readonly status: number;
+  readonly headers: Record<string, string>;
+  readonly body: string;
+}
+
+/** Atiende /realms/sisventas y /graphql, y registra lo que pidió el SPA. */
+export function crearSimulador(opciones: Opciones = {}) {
   const {
     empresas = { 'Empresa Demo S.A.C.': ['empresa-owner'] },
     establecimientos = ['Tienda Centro'],
@@ -37,6 +55,11 @@ export async function simularIdp(contexto: BrowserContext | Page, opciones: Opci
   let activa = nombres.length === 1 ? nombres[0] : undefined;
   const nonces = new Map<string, string>();
   const registro = { autorizaciones: [] as URL[], graphql: [] as Record<string, unknown>[] };
+  const responder = (tipo: string, body: string, headers = {}, status = 200): Respuesta => ({
+    status,
+    headers: { 'Content-Type': tipo, ...headers },
+    body,
+  });
 
   const tokens = (iss: string, nonce?: string) => {
     const iat = Math.floor(Date.now() / 1000);
@@ -54,15 +77,16 @@ export async function simularIdp(contexto: BrowserContext | Page, opciones: Opci
     };
   };
 
-  const idp = async (ruta: Route) => {
-    const url = new URL(ruta.request().url());
+  const idp = (peticion: Peticion): Respuesta => {
+    const url = new URL(peticion.url);
     const iss = `${url.origin}/realms/sisventas`;
     const oidc = `${iss}/protocol/openid-connect`;
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
-    const json = (cuerpo: object) => ruta.fulfill({ json: cuerpo, headers: cors });
-    if (ruta.request().method() === 'OPTIONS') {
+    const json = (cuerpo: object) => responder('application/json', JSON.stringify(cuerpo), cors);
+    const html = (cuerpo: string) => responder('text/html; charset=utf-8', cuerpo);
+    if (peticion.metodo === 'OPTIONS') {
       const headers = { ...cors, 'Access-Control-Allow-Headers': 'authorization,content-type' };
-      return ruta.fulfill({ status: 204, headers });
+      return responder('text/plain', '', headers, 204);
     }
     switch (url.pathname.replace('/realms/sisventas', '')) {
       case '/.well-known/openid-configuration':
@@ -88,67 +112,81 @@ export async function simularIdp(contexto: BrowserContext | Page, opciones: Opci
         vuelta.searchParams.set('state', url.searchParams.get('state') ?? '');
         vuelta.searchParams.set('code', code);
         // Playwright no simula redirecciones: vuelve con un script
-        const body = `<script>location.replace(${JSON.stringify(vuelta.href)})</script>`;
-        return ruta.fulfill({ contentType: 'text/html', body });
+        return html(`<script>location.replace(${JSON.stringify(vuelta.href)})</script>`);
       }
       case '/protocol/openid-connect/token': {
-        const code = new URLSearchParams(ruta.request().postData() ?? '').get('code') ?? '';
+        const code = new URLSearchParams(peticion.cuerpo).get('code') ?? '';
         return json(tokens(iss, nonces.get(code)));
       }
       case '/protocol/openid-connect/logout':
-        return ruta.fulfill({ contentType: 'text/html', body: '<h1>Sesión cerrada</h1>' });
+        return html('<h1>Sesión cerrada</h1>');
       default:
         return json({});
     }
   };
 
-  const graphql = (ruta: Route) => {
-    if (ruta.request().method() !== 'POST') return ruta.fallback();
-    const cuerpo = ruta.request().postDataJSON() as {
-      query?: string;
-      extensions?: { persistedQuery?: { sha256Hash: string } };
-    };
-    registro.graphql.push(cuerpo);
-    const documento =
-      cuerpo.query ?? OPERACIONES[cuerpo.extensions?.persistedQuery?.sha256Hash ?? ''];
-    if (!documento) {
-      const error = { message: 'x', extensions: { code: 'PERSISTED_QUERY_NOT_FOUND' } };
-      return ruta.fulfill({ json: { errors: [error] } });
-    }
-    const encendido = (modulo: string) => !apagados.includes(modulo);
-    return ruta.fulfill({
-      json: {
-        data: {
-          empresaActual: {
-            __typename: 'Empresa',
-            id: createHash('md5')
-              .update(activa ?? '')
-              .digest('hex'),
-            ruc: '20600000001',
-            razonSocial: activa,
-          },
-          modulos: {
-            __typename: 'Modulos',
-            inventario: encendido('inventario'),
-            caja: encendido('caja'),
-            compras: encendido('compras'),
-            promociones: encendido('promociones'),
-            facturacionElectronica: encendido('facturacionElectronica'),
-          },
-          misEstablecimientos: establecimientos.map((nombre, i) => ({
-            __typename: 'Establecimiento',
-            id: `l${i}`,
-            nombre,
-            codigo: `T00${i + 1}`,
-            esPuntoVenta: true,
-            esAlmacen: true,
-          })),
-        },
-      },
-    });
+  const encendido = (modulo: string) => !apagados.includes(modulo);
+  const raiz = {
+    ...RAIZ,
+    empresaActual: () => ({
+      id: createHash('md5')
+        .update(activa ?? '')
+        .digest('hex'),
+      ruc: '20600000001',
+      razonSocial: activa,
+    }),
+    modulos: {
+      inventario: encendido('inventario'),
+      caja: encendido('caja'),
+      compras: encendido('compras'),
+      promociones: encendido('promociones'),
+      facturacionElectronica: encendido('facturacionElectronica'),
+    },
+    establecimientos: establecimientos.map((nombre, i) => ({ id: `l${i}`, nombre, activo: true })),
+    misEstablecimientos: establecimientos.map((nombre, i) => ({
+      id: `l${i}`,
+      nombre,
+      codigo: `T00${i + 1}`,
+      esPuntoVenta: true,
+      esAlmacen: true,
+    })),
   };
 
-  await contexto.route('**/realms/sisventas/**', idp);
-  await contexto.route('**/graphql', graphql);
+  const graphql = async ({ cuerpo }: Peticion): Promise<Respuesta> => {
+    const peticion = JSON.parse(cuerpo) as {
+      query?: string;
+      variables?: Record<string, unknown>;
+      extensions?: { persistedQuery?: { sha256Hash: string } };
+    };
+    registro.graphql.push(peticion);
+    const source =
+      peticion.query ?? OPERACIONES[peticion.extensions?.persistedQuery?.sha256Hash ?? ''];
+    const resultado = source
+      ? await ejecutar({
+          schema: ESQUEMA,
+          source,
+          rootValue: raiz,
+          variableValues: peticion.variables,
+        })
+      : { errors: [{ message: 'x', extensions: { code: 'PERSISTED_QUERY_NOT_FOUND' } }] };
+    return responder('application/json', JSON.stringify(resultado));
+  };
+
+  return { registro, idp, graphql };
+}
+
+/** Devuelve el registro de lo que pidió el SPA. */
+export async function simularIdp(contexto: BrowserContext | Page, opciones: Opciones = {}) {
+  const { registro, idp, graphql } = crearSimulador(opciones);
+  const leer = (ruta: Route): Peticion => ({
+    metodo: ruta.request().method(),
+    url: ruta.request().url(),
+    cuerpo: ruta.request().postData() ?? '',
+  });
+  await contexto.route('**/realms/sisventas/**', (ruta) => ruta.fulfill(idp(leer(ruta))));
+  await contexto.route('**/graphql', async (ruta) => {
+    if (ruta.request().method() !== 'POST') return ruta.fallback();
+    return ruta.fulfill(await graphql(leer(ruta)));
+  });
   return registro;
 }

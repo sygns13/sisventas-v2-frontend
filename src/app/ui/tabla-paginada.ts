@@ -41,7 +41,8 @@ export class TablaPaginada<T extends object> {
   readonly etiqueta = input.required<string>();
   readonly columnas = input.required<readonly Columna[]>();
   readonly filas = input.required<readonly T[]>();
-  readonly total = input.required<number>();
+  /** Sin total no hay paginación: `filas` es el listado completo. */
+  readonly total = input(0);
   readonly pagina = model(0);
   readonly tamano = input(20);
   readonly cargando = input(false, { transform: booleanAttribute });

@@ -1,0 +1,64 @@
+# Maestros de Catálogo (04-catalogo §7): sus pantallas y los selectores de producto y promoción.
+query Catalogo_Categorias($buscar: String, $activo: Boolean, $pagina: Int = 0, $tamano: Int = 20) {
+  maestros: categorias(buscar: $buscar, activo: $activo, pagina: $pagina, tamano: $tamano) {
+    total
+    items {
+      id
+      nombre
+      activo
+      version
+    }
+  }
+}
+
+query Catalogo_Marcas($buscar: String, $activo: Boolean, $pagina: Int = 0, $tamano: Int = 20) {
+  maestros: marcas(buscar: $buscar, activo: $activo, pagina: $pagina, tamano: $tamano) {
+    total
+    items {
+      id
+      nombre
+      activo
+      version
+    }
+  }
+}
+
+query Catalogo_Presentaciones(
+  $buscar: String
+  $activo: Boolean
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  maestros: presentaciones(buscar: $buscar, activo: $activo, pagina: $pagina, tamano: $tamano) {
+    total
+    items {
+      id
+      nombre
+      activo
+      version
+    }
+  }
+}
+
+query Catalogo_Unidades($buscar: String, $activo: Boolean, $pagina: Int = 0, $tamano: Int = 20) {
+  maestros: unidadesMedida(buscar: $buscar, activo: $activo, pagina: $pagina, tamano: $tamano) {
+    total
+    items {
+      id
+      nombre
+      activo
+      version
+      abreviatura
+      codigoSunat
+      factorSugerido
+    }
+  }
+}
+
+# Catálogo SUNAT 03, para el código de una unidad de medida.
+query Catalogo_UnidadesSunat {
+  unidadesSunat {
+    codigo
+    descripcion
+  }
+}

@@ -34,7 +34,7 @@ export default defineConfig({
     { name: 'stack', testMatch: 'stack.spec.ts', dependencies: ['datos'], use: chromium },
     {
       name: 'ui',
-      testMatch: 'ui.spec.ts',
+      testMatch: ['ui.spec.ts', 'pantallas.spec.ts'],
       use: { ...chromium, baseURL: 'https://ui.test' },
       // Más estricto que FE-NF4: el color de un borde cambia menos del 1 % de los píxeles
       expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.001 } },

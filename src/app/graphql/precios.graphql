@@ -6,6 +6,8 @@ query Precios_Listas($activo: Boolean) {
     moneda
     incluyeImpuesto
     predeterminada
+    derivarPorFactor
+    redondeoDerivado
     vigenteDesde
     vigenteHasta
     establecimientoIds
@@ -15,23 +17,62 @@ query Precios_Listas($activo: Boolean) {
   establecimientos {
     id
     nombre
+    activo
   }
 }
 
-# Precios y promociones: pestaña Promociones (06-precios-promociones §7).
-query Promociones_Listado($estado: EstadoPromocion) {
-  promociones(estado: $estado) {
+# Detalle de una lista: sus precios propios.
+query Precios_Items(
+  $listaId: ID!
+  $buscar: String
+  $categoriaId: ID
+  $pagina: Int = 0
+  $tamano: Int = 50
+) {
+  listasPrecios {
     id
     nombre
-    tipo
-    aplicaA
-    beneficio {
-      tipo
+    incluyeImpuesto
+    activo
+  }
+  itemsLista(
+    listaId: $listaId
+    buscar: $buscar
+    categoriaId: $categoriaId
+    pagina: $pagina
+    tamano: $tamano
+  ) {
+    total
+    items {
+      id
       valor
+      valorUnitario
+      precioConImpuesto
+      producto {
+        id
+        codigo
+        nombre
+      }
+      productoUnidad {
+        id
+        unidadMedida {
+          id
+          nombre
+        }
+      }
     }
-    vigenteDesde
-    vigenteHasta
-    estado
-    version
+  }
+  categorias(activo: true, tamano: 100) {
+    items {
+      id
+      nombre
+    }
+  }
+}
+
+query Precios_Politica {
+  politicaDescuento {
+    rol
+    topePorcentaje
   }
 }

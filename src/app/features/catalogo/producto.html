@@ -1,0 +1,249 @@
+<a routerLink="/catalogo">‹ Catálogo</a>
+<sv-encabezado-pagina area="Catálogo" [titulo]="titulo()">
+  @if (store.producto(); as p) {
+    <div class="sv-filtros estado">
+      <sv-chip-estado
+        [texto]="p.activo ? 'Activo' : 'Inactivo'"
+        [tipo]="p.activo ? 'ok' : 'neutro'"
+      />
+      @if (store.puedeEditar) {
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [disabled]="store.comando.ocupado()"
+          (click)="store.alternarActivo()"
+        >
+          {{ p.activo ? 'Desactivar' : 'Activar' }}
+        </button>
+      }
+    </div>
+  }
+</sv-encabezado-pagina>
+
+@if (store.detalle.fallo()) {
+  <sv-fallo-carga (reintentar)="store.detalle.recargar()" />
+} @else if (store.opciones.fallo()) {
+  <sv-fallo-carga (reintentar)="store.opciones.recargar()" />
+}
+@if (store.noExiste()) {
+  <p>Este producto no existe.</p>
+} @else {
+  <form class="sv-panel" novalidate [formGroup]="formulario" (ngSubmit)="guardar()">
+    <p-tabs [value]="pestana()" (valueChange)="pestana.set($any($event))">
+      <p-tablist>
+        <p-tab value="datos">Datos</p-tab>
+        <p-tab value="unidades">Unidades de venta</p-tab>
+        <p-tab value="precio">Precio</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="datos">
+          <div class="sv-rejilla">
+            <sv-campo etiqueta="Código">
+              <input pInputText formControlName="codigo" autocomplete="off" />
+            </sv-campo>
+            <sv-campo etiqueta="Nombre">
+              <input pInputText formControlName="nombre" autocomplete="off" />
+            </sv-campo>
+            <sv-campo etiqueta="Descripción" opcional>
+              <input pInputText formControlName="descripcion" autocomplete="off" />
+            </sv-campo>
+            <sv-campo etiqueta="Categoría">
+              <sv-selector formControlName="categoriaId" [buscar]="opciones.categorias" />
+            </sv-campo>
+            <sv-campo etiqueta="Marca" opcional>
+              <sv-selector formControlName="marcaId" [buscar]="opciones.marcas" />
+            </sv-campo>
+            <sv-campo etiqueta="Presentación" opcional>
+              <sv-selector formControlName="presentacionId" [buscar]="opciones.presentaciones" />
+            </sv-campo>
+            <sv-campo etiqueta="Stock mínimo" opcional ayuda="En la unidad base.">
+              <sv-campo-numerico tipo="cantidad" formControlName="stockMinimo" />
+            </sv-campo>
+            <sv-campo etiqueta="Ubicación" opcional>
+              <input pInputText formControlName="ubicacion" autocomplete="off" />
+            </sv-campo>
+            <label class="sv-casilla">
+              <input type="checkbox" formControlName="controlaLotes" />
+              Controla lotes
+            </label>
+          </div>
+
+          <h2>Impuestos</h2>
+          <div class="sv-rejilla">
+            <sv-campo etiqueta="Afectación IGV">
+              <select
+                class="sv-select"
+                formControlName="afectacionIgv"
+                (change)="store.ajustarImpuestos()"
+              >
+                @for (a of afectaciones(); track a.codigo) {
+                  <option [value]="a.codigo">{{ a.codigo }} · {{ a.descripcion }}</option>
+                }
+              </select>
+            </sv-campo>
+            <sv-campo etiqueta="Tasa del IGV">
+              <select class="sv-select" formControlName="codigoTasa">
+                <option value="">La predeterminada de la empresa</option>
+                @for (tasa of tasas(); track tasa) {
+                  <option [value]="tasa">{{ tasa }}</option>
+                }
+              </select>
+            </sv-campo>
+            <sv-campo etiqueta="Código de producto SUNAT" opcional>
+              <input pInputText formControlName="codigoProductoSunat" autocomplete="off" />
+            </sv-campo>
+            <ng-container formGroupName="isc">
+              <sv-campo etiqueta="ISC">
+                <select
+                  class="sv-select"
+                  formControlName="sistema"
+                  (change)="store.ajustarImpuestos()"
+                >
+                  <option value="">No afecto</option>
+                  <option value="01">01 · Al valor</option>
+                  <option value="02">02 · Monto fijo</option>
+                  <option value="03">03 · Precio de venta al público</option>
+                </select>
+              </sv-campo>
+              @if (formulario.controls.isc.controls.tasa.enabled) {
+                <sv-campo etiqueta="Tasa del ISC (%)">
+                  <sv-campo-numerico tipo="cantidad" mayorQueCero formControlName="tasa" />
+                </sv-campo>
+              }
+              @if (formulario.controls.isc.controls.monto.enabled) {
+                <sv-campo etiqueta="Monto del ISC" ayuda="Soles por unidad base.">
+                  <sv-campo-numerico [decimales]="6" mayorQueCero formControlName="monto" />
+                </sv-campo>
+              }
+              @if (formulario.controls.isc.controls.precioSugerido.enabled) {
+                <sv-campo
+                  etiqueta="Precio sugerido al público"
+                  ayuda="Por unidad base, con ISC e IGV incluidos."
+                >
+                  <sv-campo-numerico
+                    [decimales]="6"
+                    mayorQueCero
+                    formControlName="precioSugerido"
+                  />
+                </sv-campo>
+              }
+            </ng-container>
+            <label class="sv-casilla">
+              <input type="checkbox" formControlName="icbper" />
+              Bolsa plástica (ICBPER)
+            </label>
+          </div>
+        </p-tabpanel>
+
+        <p-tabpanel value="unidades">
+          <p class="sv-tenue">
+            El factor es la cantidad de unidades base que contiene cada unidad de venta. Una caja de
+            12, si la base es la unidad, tiene factor 12.
+          </p>
+          <ul formArrayName="unidades" aria-label="Unidades de venta">
+            @for (fila of unidades.controls; track fila; let i = $index) {
+              <li [formGroupName]="i">
+                <sv-campo etiqueta="Unidad de medida">
+                  <sv-selector
+                    formControlName="unidadMedidaId"
+                    [buscar]="opciones.unidades"
+                    (elegida)="proponerFactor(fila, $event)"
+                  />
+                </sv-campo>
+                <sv-campo etiqueta="Factor">
+                  <sv-campo-numerico tipo="cantidad" mayorQueCero formControlName="factor" />
+                </sv-campo>
+                <sv-campo etiqueta="Código de barras" opcional>
+                  <input pInputText formControlName="codigoBarras" autocomplete="off" />
+                </sv-campo>
+                <label class="sv-casilla">
+                  <input
+                    type="radio"
+                    name="base"
+                    [checked]="fila.controls.esBase.value"
+                    [disabled]="!store.puedeEditar"
+                    (change)="elegirBase(i)"
+                  />
+                  Unidad base
+                </label>
+                @if (store.puedeEditar) {
+                  <button
+                    pButton
+                    type="button"
+                    severity="secondary"
+                    [disabled]="fila.controls.esBase.value"
+                    [attr.aria-label]="'Quitar la unidad ' + (i + 1)"
+                    (click)="unidades.removeAt(i)"
+                  >
+                    Quitar
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+          @if (store.puedeEditar) {
+            <button pButton type="button" severity="secondary" (click)="agregarUnidad()">
+              Agregar unidad
+            </button>
+          }
+        </p-tabpanel>
+
+        <p-tabpanel value="precio">
+          @if (store.lista(); as lista) {
+            <p class="sv-tenue">
+              Lista predeterminada:
+              <a [routerLink]="['/precios/listas', lista.id]">{{ lista.nombre }}</a>. Sus precios
+              {{ lista.incluyeImpuesto ? 'incluyen impuestos' : 'van sin impuestos' }}. Para quitar
+              un precio, ábrela.
+            </p>
+            <ul formArrayName="unidades" aria-label="Precios">
+              @for (fila of unidades.controls; track fila; let i = $index) {
+                <li [formGroupName]="i">
+                  <sv-campo
+                    [etiqueta]="
+                      'Precio por ' + (fila.controls.unidadMedidaId.value?.nombre ?? 'unidad')
+                    "
+                    opcional
+                  >
+                    <sv-campo-numerico [decimales]="6" formControlName="valor" />
+                  </sv-campo>
+                  @if (store.calculados().get(fila.controls.id.value); as precio) {
+                    <p class="calculado">
+                      Sin IGV {{ precio.valorUnitario | svImporte: 2 }} · con IGV
+                      {{ precio.precioConImpuesto | svImporte: 2 }}
+                      @if (precio.derivado) {
+                        <span class="sv-tenue">(calculado con el factor)</span>
+                      }
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          } @else if (store.opciones.datos()) {
+            <p>
+              Tu empresa aún no tiene una lista de precios.
+              <a routerLink="/precios/listas">Crear una</a>
+            </p>
+          }
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+
+    @if (store.sinPrecio()) {
+      <p class="aviso" role="status">
+        El producto se guardó, pero sus precios no. Guarda otra vez para reintentar.
+      </p>
+    }
+    <sv-resumen-problema
+      [problema]="store.comando.rechazo()?.problema ?? null"
+      [sueltos]="store.comando.rechazo()?.sueltos ?? []"
+    />
+    @if (store.puedeEditar) {
+      <div class="acciones">
+        <span role="status">{{ store.guardado() ? 'Producto guardado.' : '' }}</span>
+        <button pButton type="submit" [disabled]="store.comando.ocupado()">Guardar</button>
+      </div>
+    }
+  </form>
+}

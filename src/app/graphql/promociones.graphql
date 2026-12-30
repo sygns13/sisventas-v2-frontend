@@ -1,0 +1,47 @@
+# Precios y promociones: pestaña Promociones y su diálogo (06-precios-promociones §7).
+query Promociones_Listado($estado: EstadoPromocion) {
+  promociones(estado: $estado) {
+    id
+    nombre
+    tipo
+    aplicaA
+    regla
+    beneficio {
+      tipo
+      valor
+    }
+    vigenteDesde
+    vigenteHasta
+    todosEstablecimientos
+    establecimientoIds
+    estado
+    version
+  }
+  establecimientos {
+    id
+    nombre
+    activo
+  }
+}
+
+# Simulador (H-PRE-05): el mismo cálculo que la venta.
+query Promociones_Simular($datos: SimulacionDatos!) {
+  simular(datos: $datos) {
+    incluyeImpuesto
+    precioLista
+    cantidad
+    promocion {
+      id
+      nombre
+      tipo
+      regla
+    }
+    descuento
+    subtotal
+    isc
+    tasaIgv
+    igv
+    icbper
+    total
+  }
+}

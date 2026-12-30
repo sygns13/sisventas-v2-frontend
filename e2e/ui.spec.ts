@@ -31,7 +31,7 @@ async function sinViolaciones(page: Page): Promise<void> {
   expect(violations).toEqual([]);
 }
 
-for (const seccion of ['chips', 'tabla', 'campos', 'totales']) {
+for (const seccion of ['chips', 'tabla', 'campos', 'selectores', 'totales']) {
   test(`visual: ${seccion}`, async ({ page }) => {
     await abrir(page);
     await expect(page.locator(`[data-prueba="${seccion}"]`)).toHaveScreenshot(`${seccion}.png`);
@@ -123,7 +123,9 @@ test('un 422 enlaza el error con su campo y resume los demás', async ({ page })
   const ruc = page.getByRole('textbox', { name: 'RUC' });
   await expect(ruc).toHaveAccessibleDescription(/Ya existe un cliente con este RUC/);
   await expect(ruc).toHaveCSS('border-top-color', 'rgb(155, 28, 28)');
-  await expect(page.getByRole('alert')).toContainText('La línea de crédito está bloqueada.');
+  await expect(page.locator('[data-prueba="campos"]').getByRole('alert')).toContainText(
+    'La línea de crédito está bloqueada.',
+  );
   await expect(page.locator('[data-prueba="campos"]')).toHaveScreenshot('campos-422.png');
   await sinViolaciones(page);
   await ruc.fill('20600000001');
@@ -151,6 +153,50 @@ test('el diálogo exige el motivo y se maneja con el teclado', async ({ page }) 
   await expect(dialogo).toBeHidden();
 });
 
+test('selector: uno o varios, con el teclado, y diálogo de formulario', async ({ page }) => {
+  await abrir(page);
+  const uno = page.getByRole('combobox', { name: 'Producto', exact: true });
+  await uno.fill('pap');
+  await expect(page.getByRole('option', { name: 'Papel bond' })).toBeVisible();
+  await uno.press('ArrowDown');
+  await uno.press('Enter');
+  await expect(uno).toHaveValue('Papel bond A4 75 g');
+  // Un texto que no es una opción no queda como valor
+  await uno.fill('');
+  await uno.pressSequentially('nada');
+  await uno.press('Tab'); // antes de que llegue la búsqueda
+  await expect(uno).toHaveValue('');
+  await expect(uno).toHaveAttribute('aria-invalid', 'true');
+  await expect(uno).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Ver opciones' }).first().click();
+  await expect(page.getByRole('option', { name: 'Papel bond' })).toBeVisible();
+  await uno.press('Escape');
+  // Al cerrarse la lista, el foco vuelve a su campo: antes de eso, se lo quitaría al siguiente
+  await expect(page.getByRole('option', { name: 'Papel bond' })).toBeHidden();
+
+  const elegidos = page.getByRole('list', { name: 'Elegidos' }).getByRole('listitem');
+  const varios = page.getByRole('combobox', { name: 'Productos del combo' });
+  for (const [texto, cantidad] of [
+    ['Silla ergonómica', 2],
+    ['Tóner láser', 2], // repetido
+  ] as const) {
+    await varios.pressSequentially(texto); // fill() emite un `change` que nadie provoca al escribir
+    const opcion = page.getByRole('option', { name: texto });
+    await opcion.click();
+    await expect(opcion).toBeHidden();
+    await expect(varios).toHaveValue('');
+    await expect(elegidos).toHaveCount(cantidad);
+  }
+  await page.getByRole('button', { name: 'Quitar Tóner' }).click();
+  await expect(elegidos).toHaveText([/Silla/]);
+  await sinViolaciones(page);
+
+  await page.getByRole('button', { name: 'Nueva marca' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nueva marca' });
+  await dialogo.getByRole('textbox').press('Enter');
+  await expect(dialogo).toBeHidden();
+});
+
 test('la tabla pagina y buscar vuelve a la primera página', async ({ page }) => {
   await abrir(page);
   const paginas = page.getByRole('navigation', { name: 'Páginas de Productos' });
@@ -163,4 +209,19 @@ test('la tabla pagina y buscar vuelve a la primera página', async ({ page }) =>
   await expect(page.getByRole('cell', { name: 'Tóner láser negro' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Buscar' }).fill('nada');
   await expect(page.getByRole('cell', { name: 'No hay resultados.' })).toBeVisible();
+});
+
+test('selector: la búsqueda de un texto ya borrado no pisa "Ver opciones"', async ({ page }) => {
+  await abrir(page);
+  const campo = page.getByRole('combobox', { name: 'Producto', exact: true });
+  const ver = page.getByRole('button', { name: 'Ver opciones' }).first();
+  await campo.pressSequentially('nada');
+  // Todo en el mismo turno: salir, y abrir la lista antes de los 250 ms de espera de la búsqueda
+  await campo.evaluate((input: HTMLInputElement) => {
+    input.value = '';
+    input.blur();
+  });
+  await ver.click();
+  await page.waitForTimeout(600); // más que la espera y la respuesta de la búsqueda descartada
+  await expect(page.getByRole('option', { name: 'Papel bond' })).toBeVisible();
 });

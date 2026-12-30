@@ -1,0 +1,142 @@
+<a routerLink="/precios/listas">‹ Listas de precios</a>
+<sv-encabezado-pagina area="Listas de precios" [titulo]="lista()?.nombre ?? 'Lista de precios'">
+  <div class="sv-filtros">
+    <sv-buscador ejemplo="Código o nombre" [(busqueda)]="busqueda" />
+    <label
+      >Categoría
+      <select #cat class="sv-select" (change)="categoria.set(cat.value)">
+        <option value="">Todas</option>
+        @for (opcion of consulta.datos()?.categorias?.items; track opcion.id) {
+          <option [value]="opcion.id">{{ opcion.nombre }}</option>
+        }
+      </select>
+    </label>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [disabled]="comando.ocupado()"
+      (click)="exportar()"
+    >
+      Exportar CSV
+    </button>
+  </div>
+</sv-encabezado-pagina>
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema
+  [problema]="comando.rechazo()?.problema ?? null"
+  [sueltos]="comando.rechazo()?.sueltos ?? []"
+/>
+@if (consulta.datos() && !lista()) {
+  <p>Esta lista no existe.</p>
+} @else {
+  @if (puedeEditar) {
+    <form class="sv-panel agregar" novalidate (submit)="$event.preventDefault(); agregar()">
+      <sv-campo etiqueta="Producto">
+        <sv-selector [formControl]="producto" [buscar]="opciones.productos" />
+      </sv-campo>
+      <sv-campo etiqueta="Unidad">
+        <select class="sv-select" [formControl]="unidad">
+          <option value="">Elige una unidad</option>
+          @for (u of unidades(); track u.id) {
+            <option [value]="u.id">{{ u.unidadMedida.nombre }}</option>
+          }
+        </select>
+      </sv-campo>
+      <sv-campo [etiqueta]="lista()?.incluyeImpuesto ? 'Precio con IGV' : 'Precio sin IGV'">
+        <sv-campo-numerico [decimales]="6" [formControl]="valor" />
+      </sv-campo>
+      <button pButton type="submit" severity="secondary" [disabled]="comando.ocupado()">
+        Agregar precio
+      </button>
+    </form>
+  }
+  <section class="sv-panel" aria-label="Precios">
+    <sv-tabla-paginada
+      etiqueta="Precios"
+      vacio="No hay precios con esos filtros."
+      [columnas]="columnas()"
+      [filas]="consulta.datos()?.itemsLista?.items ?? []"
+      [total]="consulta.datos()?.itemsLista?.total ?? 0"
+      [tamano]="tamano"
+      [cargando]="consulta.cargando()"
+      [(pagina)]="pagina"
+    >
+      <ng-template svCelda="producto" let-fila>
+        <strong>{{ fila.producto.nombre }}</strong>
+        <div class="sv-tenue">{{ fila.producto.codigo }}</div>
+      </ng-template>
+      <ng-template svCelda="unidad" let-fila>{{
+        fila.productoUnidad.unidadMedida.nombre
+      }}</ng-template>
+      <ng-template svCelda="valor" let-fila>
+        @if (puedeEditar) {
+          @if (valores.controls[fila.productoUnidad.id]; as control) {
+            <sv-campo
+              class="celda"
+              [etiqueta]="
+                'Precio de ' +
+                fila.producto.nombre +
+                ' por ' +
+                fila.productoUnidad.unidadMedida.nombre
+              "
+            >
+              <sv-campo-numerico [decimales]="6" [formControl]="control" />
+            </sv-campo>
+          }
+        } @else {
+          {{ fila.valor | svImporte }}
+        }
+      </ng-template>
+      <ng-template svCelda="calculado" let-fila>
+        @if (cambios().total > 0 && valores.controls[fila.productoUnidad.id]?.dirty) {
+          <span class="sv-tenue">Al guardar</span>
+        } @else {
+          {{
+            (lista()?.incluyeImpuesto ? fila.valorUnitario : fila.precioConImpuesto) | svImporte: 2
+          }}
+        }
+      </ng-template>
+      <ng-template svCelda="acciones" let-fila>
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [disabled]="comando.ocupado()"
+          [attr.aria-label]="
+            'Quitar el precio de ' +
+            fila.producto.nombre +
+            ' por ' +
+            fila.productoUnidad.unidadMedida.nombre
+          "
+          (click)="quitar(fila)"
+        >
+          Quitar
+        </button>
+      </ng-template>
+    </sv-tabla-paginada>
+    @if (puedeEditar) {
+      <div class="acciones">
+        <span role="status">
+          @if (cambios().total > 0) {
+            Sin guardar: {{ cambios().total }}
+            @if (cambios().invalidos > 0) {
+              · con errores: {{ cambios().invalidos }}
+            }
+          }
+        </span>
+        <button
+          pButton
+          type="button"
+          [disabled]="cambios().total === 0 || comando.ocupado()"
+          (click)="guardar()"
+        >
+          Guardar cambios
+        </button>
+      </div>
+    }
+  </section>
+}

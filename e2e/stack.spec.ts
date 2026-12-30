@@ -1,4 +1,5 @@
-import { expect, Page, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expect, Locator, Page, test } from '@playwright/test';
 import { cerrarSesiones, configurarTotp, escribirClave, IDP, preparar } from './keycloak';
 
 // Login real contra Keycloak y datos reales de organizacion (`task e2e`). Cada prueba usa sus propios usuarios.
@@ -219,29 +220,137 @@ test('propietario: renueva con actividad; si la sesión terminó, expira y vuelv
   await expect(titulo(page, 'Catálogo')).toBeVisible();
 });
 
-test('dos pestañas renuevan cada una lo suyo sin cerrar la sesión de la otra', async ({
-  page,
-  context,
-}) => {
-  await context.clock.install();
-  await ingresar(page, 'admin-b@b.test');
-  await expect(titulo(page, 'Inicio')).toBeVisible();
-  const otra = await context.newPage();
-  await otra.goto('/');
-  await expect(titulo(otra, 'Inicio')).toBeVisible();
-  const estados: number[] = [];
-  context.on('response', (r) => {
-    if (r.request().postData()?.includes('grant_type=refresh_token')) estados.push(r.status());
+// Las dos usan admin-b@b.test y `preparar` cierra sus sesiones: una después de la otra, en el mismo worker
+test.describe('administrador de B', () => {
+  test.describe.configure({ mode: 'default' });
+
+  test('dos pestañas renuevan cada una lo suyo sin cerrar la sesión de la otra', async ({
+    page,
+    context,
+  }) => {
+    await context.clock.install();
+    await ingresar(page, 'admin-b@b.test');
+    await expect(titulo(page, 'Inicio')).toBeVisible();
+    const otra = await context.newPage();
+    await otra.goto('/');
+    await expect(titulo(otra, 'Inicio')).toBeVisible();
+    const estados: number[] = [];
+    context.on('response', (r) => {
+      if (r.request().postData()?.includes('grant_type=refresh_token')) estados.push(r.status());
+    });
+    for (const total of [2, 4]) {
+      for (const pestana of [page, otra]) await pestana.locator('h1').click();
+      await context.clock.fastForward(545_000);
+      await expect.poll(() => estados).toHaveLength(total);
+      await context.clock.setSystemTime(new Date());
+    }
+    expect(estados).toEqual([200, 200, 200, 200]);
+    await expect(titulo(page, 'Inicio')).toBeVisible();
+    await expect(titulo(otra, 'Inicio')).toBeVisible();
   });
-  for (const total of [2, 4]) {
-    for (const pestana of [page, otra]) await pestana.locator('h1').click();
-    await context.clock.fastForward(545_000);
-    await expect.poll(() => estados).toHaveLength(total);
-    await context.clock.setSystemTime(new Date());
-  }
-  expect(estados).toEqual([200, 200, 200, 200]);
-  await expect(titulo(page, 'Inicio')).toBeVisible();
-  await expect(titulo(otra, 'Inicio')).toBeVisible();
+
+  test('producto con dos unidades y precio; su promoción por volumen, en el simulador', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const marca = `E2E-SPA-${randomUUID().slice(0, 8).toUpperCase()}`;
+    await ingresar(page, 'admin-b@b.test', '/catalogo/categorias');
+    const dialogo = page.getByRole('dialog');
+    const crear = async (boton: string, campos: Readonly<Record<string, string>>) => {
+      await page.getByRole('button', { name: boton }).click();
+      for (const [campo, valor] of Object.entries(campos)) {
+        await dialogo.getByRole('textbox', { name: campo }).fill(valor);
+      }
+      const sunat = dialogo.getByRole('combobox', { name: 'Código SUNAT' });
+      if (await sunat.isVisible()) await sunat.selectOption({ value: 'BX' });
+      await dialogo.getByRole('button', { name: 'Guardar' }).click();
+      await expect(dialogo).toBeHidden();
+    };
+    await crear('Nueva categoría', { Nombre: marca });
+    await page.getByRole('link', { name: 'Unidades de medida' }).click();
+    await crear('Nueva unidad', { Nombre: `${marca} caja`, Abreviatura: marca.slice(-6) });
+    await crear('Nueva unidad', {
+      Nombre: `${marca} palé`,
+      Abreviatura: `${marca.slice(-6)}P`,
+      'Factor sugerido': '10',
+    });
+
+    // Producto: datos, dos unidades y sus precios, en un solo guardado
+    await page.getByRole('link', { name: 'Productos' }).click();
+    await page.getByRole('link', { name: 'Nuevo producto' }).click();
+    const elegir = async (campo: Locator, texto: string) => {
+      await campo.fill(texto);
+      const opcion = page.getByRole('option', { name: texto });
+      await opcion.click();
+      // Al cerrarse la lista, el foco vuelve al campo: antes de eso, se lo quitaría al siguiente
+      await expect(opcion).toBeHidden();
+    };
+    await page.getByRole('textbox', { name: 'Código', exact: true }).fill(marca);
+    await page.getByRole('textbox', { name: 'Nombre' }).fill(`Papel ${marca}`);
+    await elegir(page.getByRole('combobox', { name: 'Categoría' }), marca);
+    await page.getByRole('tab', { name: 'Unidades de venta' }).click();
+    await page.getByRole('button', { name: 'Agregar unidad' }).click();
+    const unidades = page.getByRole('combobox', { name: 'Unidad de medida' });
+    await elegir(unidades.nth(0), `${marca} caja`);
+    await elegir(unidades.nth(1), `${marca} palé`);
+    await expect(page.getByRole('textbox', { name: 'Factor' }).nth(1)).toHaveValue('10');
+    await page.getByRole('tab', { name: 'Precio' }).click();
+    // La lista predeterminada de B puede llevar o no impuestos: 118 con IGV es 100 sin él
+    const conIgv = (await page.getByText('Sus precios incluyen impuestos').count()) > 0;
+    await page
+      .getByRole('textbox', { name: `Precio por ${marca} caja` })
+      .fill(conIgv ? '118' : '100');
+    await page
+      .getByRole('textbox', { name: `Precio por ${marca} palé` })
+      .fill(conIgv ? '1062' : '900');
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Producto guardado.')).toBeVisible();
+    await expect(titulo(page, `Papel ${marca}`)).toBeVisible();
+    await expect(page).toHaveURL(/\/catalogo\/productos\/[0-9a-f-]{36}$/);
+    await expect(page.getByText('Sin IGV S/ 100.00 · con IGV S/ 118.00')).toBeVisible();
+    await expect(page.getByText('Sin IGV S/ 900.00 · con IGV S/ 1,062.00')).toBeVisible();
+
+    // Promoción por volumen: 10 unidades base, −5 %
+    await page.getByRole('link', { name: 'Precios y promociones' }).click();
+    await page.getByRole('button', { name: 'Nueva promoción' }).click();
+    // El diálogo enfoca su primer campo al terminar de abrirse: antes de eso, le quitaría el foco al selector
+    await expect(dialogo.getByRole('textbox', { name: 'Nombre' })).toBeFocused();
+    await dialogo.getByRole('textbox', { name: 'Nombre' }).fill(`${marca} volumen`);
+    await elegir(dialogo.getByRole('combobox', { name: 'Producto' }), `Papel ${marca}`);
+    await dialogo.getByRole('textbox', { name: 'Cantidad mínima' }).fill('10');
+    await dialogo.getByRole('textbox', { name: 'Descuento' }).fill('5');
+    const hoy = await dialogo.getByLabel('Rige desde').inputValue();
+    await dialogo.getByLabel('Hasta').fill(hoy);
+    await dialogo.getByRole('button', { name: 'Guardar' }).click();
+    await expect(dialogo).toBeHidden();
+    const fila = page.getByRole('row', { name: `${marca} volumen` });
+    await expect(fila).toContainText('Activa');
+
+    // El simulador ya muestra el caso que la cumple: 10 cajas
+    const simulador = page.getByRole('complementary');
+    await expect(simulador).toContainText('Cumple: 10 o más en el mismo pedido');
+    await expect(simulador).toContainText('Subtotal sin IGVS/ 950.00');
+    await expect(simulador.locator('.total')).toContainText('S/ 1,121.00');
+    await simulador.getByRole('button', { name: 'Restar una unidad' }).click();
+    await expect(simulador).toContainText('No cumple. Se aplica si: 10 o más');
+    await expect(simulador.locator('.total')).toContainText('S/ 1,062.00');
+    // Un palé son 10 unidades base
+    await simulador.getByRole('combobox', { name: 'Unidad' }).selectOption(`${marca} palé`);
+    await simulador.getByRole('textbox', { name: 'Cantidad' }).fill('1');
+    await expect(simulador).toContainText('Cumple: 10 o más');
+    await expect(simulador.locator('.total')).toContainText('S/ 1,008.90');
+
+    // Pausada deja de aplicarse, y el producto inactivo sale del catálogo: no afectan a las demás pruebas de B
+    await fila.getByRole('button').click();
+    await dialogo.getByRole('button', { name: 'Pausar' }).click();
+    await expect(fila).toContainText('Pausada');
+    await page.getByRole('link', { name: 'Catálogo' }).click();
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill(marca);
+    await expect(page.getByRole('row')).toHaveCount(2);
+    await page.getByRole('link', { name: 'Editar producto' }).click();
+    await page.getByRole('button', { name: 'Desactivar' }).click();
+    await expect(page.getByRole('button', { name: 'Activar' })).toBeVisible();
+  });
 });
 
 test('dos empresas: elige, cambia sin contraseña y la otra pestaña la sigue', async ({

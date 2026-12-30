@@ -1,0 +1,130 @@
+<sv-dialogo-formulario
+  ancho="640px"
+  [titulo]="promocion() ? 'Editar promoción' : 'Nueva promoción'"
+  [ocupado]="comando.ocupado()"
+  [(visible)]="visible"
+  (guardar)="guardar()"
+>
+  <ng-container [formGroup]="formulario">
+    <sv-campo etiqueta="Nombre">
+      <input pInputText formControlName="nombre" autocomplete="off" />
+    </sv-campo>
+    <sv-campo etiqueta="Tipo">
+      <select class="sv-select" formControlName="tipo" (change)="ajustar()">
+        @for (tipo of tipos; track tipo.valor) {
+          <option [value]="tipo.valor">{{ tipo.etiqueta }}</option>
+        }
+      </select>
+    </sv-campo>
+
+    <ng-container formGroupName="regla">
+      @switch (formulario.controls.tipo.value) {
+        @case ('VOLUMEN') {
+          <sv-campo etiqueta="Producto">
+            <sv-selector formControlName="productoId" [buscar]="opciones.productos" />
+          </sv-campo>
+          <sv-campo etiqueta="Cantidad mínima" ayuda="En la unidad base del producto.">
+            <sv-campo-numerico tipo="cantidad" mayorQueCero formControlName="cantidadMinimaBase" />
+          </sv-campo>
+        }
+        @case ('COMBO') {
+          <sv-campo etiqueta="Producto con beneficio">
+            <sv-selector formControlName="productoBeneficiadoId" [buscar]="opciones.productos" />
+          </sv-campo>
+          <sv-campo etiqueta="Si el pedido incluye">
+            <sv-selector
+              multiple
+              formControlName="requiereProductos"
+              [buscar]="opciones.productos"
+            />
+          </sv-campo>
+          @if ((regla.requiereProductos.value?.length ?? 0) > 1) {
+            <label class="sv-casilla">
+              <input type="checkbox" formControlName="requiereTodos" />
+              Exigir todos; sin marcar, basta uno
+            </label>
+          }
+        }
+        @case ('CATEGORIA') {
+          <sv-campo etiqueta="Categorías">
+            <sv-selector multiple formControlName="categoriaIds" [buscar]="opciones.categorias" />
+          </sv-campo>
+        }
+        @case ('MARCA') {
+          <sv-campo etiqueta="Marcas">
+            <sv-selector multiple formControlName="marcaIds" [buscar]="opciones.marcas" />
+          </sv-campo>
+        }
+        @case ('PRODUCTO') {
+          <sv-campo etiqueta="Productos">
+            <sv-selector multiple formControlName="productoIds" [buscar]="opciones.productos" />
+          </sv-campo>
+        }
+      }
+    </ng-container>
+
+    <div class="sv-rejilla" formGroupName="beneficio">
+      <sv-campo etiqueta="Beneficio">
+        <select class="sv-select" formControlName="tipo">
+          <option value="PORCENTAJE">Porcentaje</option>
+          <option value="MONTO_UNITARIO">Soles por unidad base</option>
+        </select>
+      </sv-campo>
+      <sv-campo etiqueta="Descuento">
+        <sv-campo-numerico
+          mayorQueCero
+          [decimales]="6"
+          [tipo]="
+            formulario.controls.beneficio.controls.tipo.value === 'PORCENTAJE'
+              ? 'cantidad'
+              : 'importe'
+          "
+          formControlName="valor"
+        />
+      </sv-campo>
+    </div>
+    <div class="sv-rejilla">
+      <sv-campo etiqueta="Rige desde">
+        <input pInputText type="date" formControlName="vigenteDesde" />
+      </sv-campo>
+      <sv-campo etiqueta="Hasta" ayuda="Último día, incluido.">
+        <input pInputText type="date" formControlName="vigenteHasta" />
+      </sv-campo>
+    </div>
+    @if (formulario.getError('periodo'); as mensaje) {
+      <span role="alert">{{ mensaje }}</span>
+    }
+    <label class="sv-casilla">
+      <input type="checkbox" formControlName="todosEstablecimientos" (change)="ajustar()" />
+      En todos los establecimientos
+    </label>
+    @if (!formulario.controls.todosEstablecimientos.value) {
+      <sv-casillas-establecimientos formControlName="establecimientoIds" [locales]="locales()" />
+      @if (
+        formulario.controls.establecimientoIds.touched &&
+        formulario.controls.establecimientoIds.invalid
+      ) {
+        <span role="alert">Elige al menos un establecimiento.</span>
+      }
+    }
+  </ng-container>
+  <sv-resumen-problema
+    [problema]="comando.rechazo()?.problema ?? null"
+    [sueltos]="comando.rechazo()?.sueltos ?? []"
+  />
+  <ng-container svAccion>
+    @if (promocion(); as p) {
+      @if (p.estado !== 'VENCIDA') {
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [disabled]="comando.ocupado()"
+          (click)="alternarPausa(p)"
+        >
+          {{ p.estado === 'PAUSADA' ? 'Reanudar' : 'Pausar' }}
+        </button>
+      }
+    }
+  </ng-container>
+</sv-dialogo-formulario>
