@@ -280,7 +280,10 @@ test.describe('administrador de B', () => {
     await page.getByRole('link', { name: 'Nuevo producto' }).click();
     const elegir = async (campo: Locator, texto: string) => {
       await campo.fill(texto);
-      await page.getByRole('option', { name: texto }).click();
+      const opcion = page.getByRole('option', { name: texto });
+      await opcion.click();
+      // Al cerrarse la lista, el foco vuelve al campo: antes de eso, se lo quitaría al siguiente
+      await expect(opcion).toBeHidden();
     };
     await page.getByRole('textbox', { name: 'Código', exact: true }).fill(marca);
     await page.getByRole('textbox', { name: 'Nombre' }).fill(`Papel ${marca}`);
@@ -310,6 +313,8 @@ test.describe('administrador de B', () => {
     // Promoción por volumen: 10 unidades base, −5 %
     await page.getByRole('link', { name: 'Precios y promociones' }).click();
     await page.getByRole('button', { name: 'Nueva promoción' }).click();
+    // El diálogo enfoca su primer campo al terminar de abrirse: antes de eso, le quitaría el foco al selector
+    await expect(dialogo.getByRole('textbox', { name: 'Nombre' })).toBeFocused();
     await dialogo.getByRole('textbox', { name: 'Nombre' }).fill(`${marca} volumen`);
     await elegir(dialogo.getByRole('combobox', { name: 'Producto' }), `Papel ${marca}`);
     await dialogo.getByRole('textbox', { name: 'Cantidad mínima' }).fill('10');

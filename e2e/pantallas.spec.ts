@@ -36,7 +36,7 @@ async function comprobar(page: Page, captura: string) {
 test('Catálogo: listado, filtros y detalle', async ({ page }) => {
   await abrir(page, '/catalogo', 'Catálogo');
   const detalle = page.getByRole('complementary');
-  await expect(detalle).toContainText('Volumen ≥ 10 cajas');
+  await expect(detalle).toContainText('Volumen, 10 cajas');
   await comprobar(page, 'catalogo');
 
   await page.getByRole('button', { name: 'Silla ergonómica' }).click();

@@ -162,10 +162,15 @@ test('selector: uno o varios, con el teclado, y diálogo de formulario', async (
   await uno.press('Enter');
   await expect(uno).toHaveValue('Papel bond A4 75 g');
   // Un texto que no es una opción no queda como valor
-  await uno.fill('nada');
-  await uno.blur();
+  await uno.fill('');
+  await uno.pressSequentially('nada');
+  await uno.press('Tab'); // antes de que llegue la búsqueda
   await expect(uno).toHaveValue('');
   await expect(uno).toHaveAttribute('aria-invalid', 'true');
+  await expect(uno).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Ver opciones' }).first().click();
+  await expect(page.getByRole('option', { name: 'Papel bond' })).toBeVisible();
+  await uno.press('Escape');
 
   const elegidos = page.getByRole('list', { name: 'Elegidos' }).getByRole('listitem');
   const varios = page.getByRole('combobox', { name: 'Productos del combo' });

@@ -1,4 +1,5 @@
-// Datos de docs/v2/disenos (catalogo y precios-promociones), para las capturas y Lighthouse sin el stack (R567).
+// Datos de docs/v2/disenos (catalogo y precios-promociones), para las capturas y Lighthouse sin el stack (R567). Sin signos
+// fuera de las fuentes propias (≥, ←): los dibujaría la del sistema, distinta en la CI.
 
 const id = (tipo: string, n: number) =>
   `01938f00-0000-7000-8000-${tipo}${String(n).padStart(12 - tipo.length, '0')}`;
@@ -121,7 +122,7 @@ const PROMOCIONES = [
   promocion(
     1,
     {
-      nombre: 'Volumen ≥ 10 cajas',
+      nombre: 'Volumen, 10 cajas',
       tipo: 'VOLUMEN',
       aplicaA: 'Papel bond A4 75 g',
       regla: { productoId: papel?.id, cantidadMinimaBase: '10' },

@@ -190,9 +190,20 @@ export class Selector implements ControlValueAccessor {
   }
 
   protected async completar({ query }: AutoCompleteCompleteEvent): Promise<void> {
+    if (this.abandonado(query)) return;
     const pedido = ++this.pedido;
     const encontradas = await this.buscar()(query).catch(() => []);
     // Una respuesta atrasada no pisa a la última búsqueda
-    if (pedido === this.pedido) this.opciones.set([...encontradas]);
+    if (pedido === this.pedido && !this.abandonado(query)) this.opciones.set([...encontradas]);
+  }
+
+  /** Salió del campo antes de ver los resultados: no se abren, y un texto que no es la opción elegida se borra. */
+  private abandonado(texto: string): boolean {
+    const buscador = this.buscador();
+    if (buscador.focused()) return false;
+    buscador.loading.set(false);
+    const valor = this.valor() as Opcion | null;
+    if (this.multiple() || texto !== valor?.nombre) buscador.clear();
+    return true;
   }
 }
