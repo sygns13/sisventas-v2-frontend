@@ -53,6 +53,7 @@ export function sesionFalsa(roles: readonly string[] = ['empresa-owner']) {
     elegirEmpresa: vi.fn<Sesion['elegirEmpresa']>(() => new Promise<never>(() => undefined)),
     cargarEmpresas: vi.fn(() => Promise.resolve()),
     tokenVigente: vi.fn<Sesion['tokenVigente']>(() => Promise.resolve('t1')),
+    esperarActividad: vi.fn(() => Promise.resolve()),
     renovar: vi.fn<Sesion['renovar']>(() => Promise.resolve(true)),
     salir: vi.fn(() => Promise.resolve()),
   };

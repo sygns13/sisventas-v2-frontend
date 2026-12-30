@@ -25,16 +25,32 @@ it('cada permiso del menú existe en la matriz', () => {
   }
 });
 
+// 02-identidad §5.1, escrito aparte de la matriz: un permiso cambiado por otro también falla
+const TODO = [
+  'Nueva venta',
+  'Ventas',
+  'Cotizaciones',
+  'Comprobantes SUNAT',
+  'Mi caja',
+  'Catálogo',
+  'Clientes',
+  'Inventario',
+  'Precios y promociones',
+  'Compras',
+  'Reportes',
+  'Configuración',
+];
+
 it.each([
-  ['empresa-owner', 12],
-  ['empresa-admin', 12],
-  ['cajero', 11],
-  ['vendedor', 8],
-  ['reportes-lectura', 7],
-  ['almacenero', 6],
-  ['desconocido', 0],
-])('%s ve %i ítems (P-FE-21)', (rol, total) => {
-  expect(visibles(rol)).toHaveLength(total);
+  ['empresa-owner', []],
+  ['empresa-admin', []],
+  ['cajero', ['Configuración']],
+  ['vendedor', ['Mi caja', 'Compras', 'Reportes', 'Configuración']],
+  ['reportes-lectura', ['Nueva venta', 'Cotizaciones', 'Mi caja', 'Compras', 'Configuración']],
+  ['almacenero', [...TODO.slice(0, 5), 'Configuración']],
+  ['desconocido', TODO],
+])('%s no ve %j (P-FE-21)', (rol, ausentes) => {
+  expect(visibles(rol)).toEqual(TODO.filter((item) => !ausentes.includes(item)));
 });
 
 it('un módulo apagado quita sus ítems', () => {

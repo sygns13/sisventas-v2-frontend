@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { firstValueFrom, TimeoutError } from 'rxjs';
+import { firstValueFrom, Subject, TimeoutError } from 'rxjs';
 import { CONFIGURACION } from '../config/configuracion';
 import { Navegador } from '../navegador';
 import { AlmacenFlujo } from './almacen-flujo';
@@ -29,6 +29,8 @@ const FALLO = 'sv.fallo';
 
 const MARGEN_MS = 60_000;
 const REINTENTO_MS = 10_000;
+/** La vida se cuenta desde que llega el token, algo después de emitido: se da por vencido antes que en el servidor. */
+const HOLGURA_MS = 5_000;
 
 /** Sesión OIDC, empresa activa y token (H-FE-01; 02-identidad H-IDN-01, H-IDN-04, H-IDN-10). */
 @Injectable({ providedIn: 'root' })
@@ -64,6 +66,8 @@ export class Sesion {
   private vence = 0;
   private reloj?: ReturnType<typeof setTimeout>;
   private actividad = false;
+  /** Hubo actividad o un token nuevo. */
+  private readonly despertar = new Subject<void>();
   private renovacion: Promise<boolean> | null = null;
 
   constructor() {
@@ -72,6 +76,7 @@ export class Sesion {
     };
     const anotar = () => {
       this.actividad = true;
+      this.despertar.next();
     };
     for (const evento of ['pointerdown', 'keydown']) addEventListener(evento, anotar, true);
     inject(DestroyRef).onDestroy(() => {
@@ -161,6 +166,15 @@ export class Sesion {
     return Date.now() < this.vence ? this.token() : null;
   }
 
+  /**
+   * Para lo que corre sin el usuario (suscripciones): con el token vencido, espera a que vuelva. Renovarlo antes
+   * reiniciaría la inactividad máxima del IdP (IDN-NF3).
+   */
+  async esperarActividad(): Promise<void> {
+    if (Date.now() < this.vence || this.actividad) return;
+    await firstValueFrom(this.despertar);
+  }
+
   /** Una sola renovación a la vez: el refresh token rota y reusarlo cierra la sesión (H-IDN-04). */
   renovar(): Promise<boolean> {
     this.renovacion ??= this.pedirRenovacion().finally(() => {
@@ -226,9 +240,10 @@ export class Sesion {
     const antes = this.empresaId();
     this.token.set(token);
     const { vidaMs, empresas } = leerClaims(token);
-    this.vence = Date.now() + vidaMs;
+    this.vence = Date.now() + vidaMs - HOLGURA_MS;
     this.actividad = false;
     this.programar(vidaMs - MARGEN_MS);
+    this.despertar.next();
     if (antes && empresas[0] !== antes) this.cambiarA(empresas[0] ?? null);
   }
 
