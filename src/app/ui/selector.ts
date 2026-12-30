@@ -41,6 +41,7 @@ export type Buscar = (texto: string) => Promise<readonly Opcion[]>;
       dropdownAriaLabel="Ver opciones"
       [fluid]="true"
       [delay]="250"
+      [motionOptions]="sinAnimacion"
       [minQueryLength]="0"
       [placeholder]="ejemplo()"
       [suggestions]="opciones()"
@@ -136,6 +137,11 @@ export class Selector implements ControlValueAccessor {
   });
   private readonly buscador = viewChild.required<AutoComplete>('buscador');
   protected readonly opciones = signal<Opcion[]>([]);
+  /**
+   * PrimeNG 22 vuelve a cerrar cuando termina la animación de cierre: si ya se escribía otra búsqueda, borraba el texto y
+   * ocultaba sus resultados.
+   */
+  protected readonly sinAnimacion = { disabled: true };
   protected readonly deshabilitado = signal(false);
   protected avisarSalida: () => void = () => undefined;
   private avisarCambio: (valor: Opcion | readonly Opcion[] | null) => void = () => undefined;

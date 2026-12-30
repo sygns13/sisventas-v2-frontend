@@ -123,7 +123,9 @@ test('un 422 enlaza el error con su campo y resume los demás', async ({ page })
   const ruc = page.getByRole('textbox', { name: 'RUC' });
   await expect(ruc).toHaveAccessibleDescription(/Ya existe un cliente con este RUC/);
   await expect(ruc).toHaveCSS('border-top-color', 'rgb(155, 28, 28)');
-  await expect(page.getByRole('alert')).toContainText('La línea de crédito está bloqueada.');
+  await expect(page.locator('[data-prueba="campos"]').getByRole('alert')).toContainText(
+    'La línea de crédito está bloqueada.',
+  );
   await expect(page.locator('[data-prueba="campos"]')).toHaveScreenshot('campos-422.png');
   await sinViolaciones(page);
   await ruc.fill('20600000001');
@@ -171,7 +173,7 @@ test('selector: uno o varios, con el teclado, y diálogo de formulario', async (
     ['Silla ergonómica', 2],
     ['Tóner láser', 2], // repetido
   ] as const) {
-    await varios.fill(texto);
+    await varios.pressSequentially(texto); // fill() emite un `change` que nadie provoca al escribir
     await page.getByRole('option', { name: texto }).click();
     await expect(varios).toHaveValue('');
     await expect(elegidos).toHaveCount(cantidad);
