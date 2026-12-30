@@ -166,6 +166,7 @@ export class Selector implements ControlValueAccessor {
   /** Mientras se escribe llega el texto: hasta elegir una opción, el valor es null. */
   protected elegir(valor: Opcion | string | null): void {
     const elegida = typeof valor === 'string' ? null : valor;
+    if (elegida) this.pedido++; // una búsqueda en curso ya no reabre la lista
     if (this.multiple()) {
       if (!elegida) return;
       // PrimeNG no deja accesible su modo múltiple: el buscador agrega y queda vacío para el siguiente
@@ -189,21 +190,34 @@ export class Selector implements ControlValueAccessor {
     this.avisarSalida();
   }
 
-  protected async completar({ query }: AutoCompleteCompleteEvent): Promise<void> {
+  /**
+   * PrimeNG abre la lista en cuanto `loading` es true, con las opciones anteriores: aquí solo lo es al llegar las nuevas.
+   */
+  protected async completar({ originalEvent, query }: AutoCompleteCompleteEvent): Promise<void> {
+    const buscador = this.buscador();
+    buscador.loading.set(false);
     if (this.abandonado(query)) return;
+    const campo = buscador.inputEL()?.nativeElement as HTMLInputElement | undefined;
+    // La búsqueda sale 250 ms después de escribir: si el texto ya es otro, no pisa a "Ver opciones" ni a lo elegido
+    if (originalEvent.type === 'input' && campo?.value !== query) return;
+    const texto = campo?.value;
     const pedido = ++this.pedido;
     const encontradas = await this.buscar()(query).catch(() => []);
     // Una respuesta atrasada no pisa a la última búsqueda
-    if (pedido === this.pedido && !this.abandonado(query)) this.opciones.set([...encontradas]);
+    if (pedido !== this.pedido || this.abandonado(query) || campo?.value !== texto) return;
+    this.opciones.set([...encontradas]);
+    buscador.loading.set(true);
   }
 
   /** Salió del campo antes de ver los resultados: no se abren, y un texto que no es la opción elegida se borra. */
   private abandonado(texto: string): boolean {
     const buscador = this.buscador();
     if (buscador.focused()) return false;
-    buscador.loading.set(false);
+    // Con la lista abierta, el foco sale al pulsar una opción: borrar ahora perdería ese clic
     const valor = this.valor() as Opcion | null;
-    if (this.multiple() || texto !== valor?.nombre) buscador.clear();
+    if (!buscador.overlayVisible() && (this.multiple() || texto !== valor?.nombre)) {
+      buscador.clear();
+    }
     return true;
   }
 }
