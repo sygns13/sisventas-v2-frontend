@@ -1,0 +1,101 @@
+<sv-encabezado-pagina area="Gestión" titulo="Catálogo">
+  <div class="sv-filtros">
+    <sv-buscador ejemplo="Nombre, SKU o código de barras" [(busqueda)]="busqueda" />
+    <label
+      >Categoría
+      <select #cat class="sv-select" (change)="categoria.set(cat.value)">
+        <option value="">Todas</option>
+        @for (opcion of consulta.datos()?.categorias?.items; track opcion.id) {
+          <option [value]="opcion.id">{{ opcion.nombre }}</option>
+        }
+      </select>
+    </label>
+    <label
+      >Estado
+      <select #est class="sv-select" (change)="estado.set($any(est.value))">
+        <option value="activos">Activos</option>
+        <option value="inactivos">Inactivos</option>
+        <option value="todos">Todos</option>
+      </select>
+    </label>
+    @if (puedeEditar) {
+      <a pButton routerLink="/catalogo/productos/nuevo">Nuevo producto</a>
+    }
+  </div>
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Catálogo" [secciones]="secciones" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<div class="columnas">
+  <section class="sv-panel" aria-label="Productos">
+    <sv-tabla-paginada
+      etiqueta="Productos"
+      vacio="No hay productos con esos filtros."
+      [columnas]="columnas"
+      [filas]="filas()"
+      [total]="consulta.datos()?.productos?.total ?? 0"
+      [cargando]="consulta.cargando()"
+      [(pagina)]="pagina"
+    >
+      <ng-template svCelda="producto" let-fila>
+        <button
+          type="button"
+          class="sv-fila"
+          [attr.aria-pressed]="fila.id === elegido()?.id"
+          (click)="elegir(fila)"
+        >
+          {{ fila.nombre }}
+          <span class="codigo">{{ fila.codigo }}{{ fila.activo ? '' : ' · Inactivo' }}</span>
+        </button>
+      </ng-template>
+      <ng-template svCelda="categoria" let-fila>{{ fila.categoria.nombre }}</ng-template>
+      <ng-template svCelda="unidad" let-fila>{{ fila.unidadBase.unidadMedida.nombre }}</ng-template>
+      <ng-template svCelda="precio" let-fila>{{ precioLista(fila) | svImporte }}</ng-template>
+    </sv-tabla-paginada>
+  </section>
+
+  @if (elegido(); as p) {
+    <aside class="sv-panel" aria-labelledby="sv-detalle">
+      <div class="titulo">
+        <span class="antetitulo">Producto seleccionado</span>
+        <h2 id="sv-detalle">{{ p.nombre }}</h2>
+        <span class="sv-tenue">{{ p.codigo }} · {{ p.categoria.nombre }}</span>
+      </div>
+      <div class="precios">
+        <div>
+          <span>Precio sin IGV</span>
+          <strong>{{ p.unidadBase.precio?.valorUnitario | svImporte: 2 }}</strong>
+        </div>
+        <div>
+          <span>Precio con IGV</span>
+          <strong>{{ p.unidadBase.precio?.precioConImpuesto | svImporte: 2 }}</strong>
+        </div>
+      </div>
+      <div>
+        <h3>Datos para el comprobante</h3>
+        <dl>
+          <dt>Unidad SUNAT</dt>
+          <dd>
+            {{ p.unidadBase.unidadMedida.codigoSunat }} · {{ p.unidadBase.unidadMedida.nombre }}
+          </dd>
+          <dt>Afectación IGV</dt>
+          <dd>{{ p.afectacionIgv.codigo }} · {{ p.afectacionIgv.descripcion }}</dd>
+          <dt>Código SUNAT</dt>
+          <dd>{{ p.codigoProductoSunat ?? 'Sin registrar' }}</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Promoción vigente</h3>
+        <sv-chip-estado
+          [texto]="p.promocionVigente?.nombre ?? 'Sin promoción'"
+          [tipo]="p.promocionVigente ? 'descuento' : 'neutro'"
+        />
+      </div>
+      <a pButton [routerLink]="['/catalogo/productos', p.id]">{{
+        puedeEditar ? 'Editar producto' : 'Ver producto'
+      }}</a>
+    </aside>
+  }
+</div>

@@ -1,4 +1,4 @@
-# Catálogo: tabla, filtro por categoría y panel de detalle (04-catalogo §7). Existencias: con 07 (14 T8).
+# Catálogo: tabla, filtros y panel de detalle (04-catalogo §7). Existencias: con 07 (14 T8).
 query Catalogo_Listado(
   $buscar: String
   $categoriaId: ID
@@ -42,6 +42,10 @@ query Catalogo_Listado(
         precio(establecimientoId: $establecimientoId) {
           valorUnitario
           precioConImpuesto
+          lista {
+            id
+            incluyeImpuesto
+          }
         }
       }
       promocionVigente(establecimientoId: $establecimientoId) {

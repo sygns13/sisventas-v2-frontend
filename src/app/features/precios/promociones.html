@@ -1,0 +1,52 @@
+<sv-encabezado-pagina area="Gestión" titulo="Precios y promociones">
+  @if (puedeEditar) {
+    <button pButton type="button" (click)="abrir(null)">Nueva promoción</button>
+  }
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Precios y promociones" [secciones]="secciones" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema [problema]="rechazo()?.problema ?? null" />
+@if (apagado) {
+  <p class="aviso" role="status">
+    El módulo Promociones está apagado: ninguna se aplica en las ventas.
+  </p>
+}
+<div class="columnas">
+  <section class="sv-panel" aria-labelledby="sv-promociones">
+    <h2 id="sv-promociones">Promociones</h2>
+    <sv-tabla-paginada
+      etiqueta="Promociones"
+      vacio="Aún no hay promociones."
+      [columnas]="columnas"
+      [filas]="filas()"
+      [cargando]="consulta.cargando()"
+    >
+      <ng-template svCelda="promocion" let-fila>
+        @if (puedeEditar) {
+          <button type="button" class="sv-fila" (click)="abrir(fila.promocion)">
+            {{ fila.promocion.nombre }}
+          </button>
+        } @else {
+          <strong>{{ fila.promocion.nombre }}</strong>
+        }
+        <span class="sv-tenue">{{ fila.detalle }}</span>
+      </ng-template>
+      <ng-template svCelda="estado" let-fila>
+        <sv-chip-estado [texto]="fila.estado[0]" [tipo]="fila.estado[1]" />
+      </ng-template>
+    </sv-tabla-paginada>
+    <p class="sv-tenue">
+      Las promociones no se acumulan: si dos aplican al mismo producto, se usa la de mayor
+      descuento.
+    </p>
+  </section>
+  <aside class="sv-panel" aria-labelledby="sv-simulador"><sv-simulador /></aside>
+</div>
+<sv-dialogo-promocion
+  [locales]="consulta.datos()?.establecimientos ?? []"
+  (guardada)="alGuardar($event)"
+  (rechazada)="alCambiar($event)"
+/>

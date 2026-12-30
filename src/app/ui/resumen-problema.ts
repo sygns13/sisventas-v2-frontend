@@ -22,6 +22,10 @@ import { Problema } from './problema';
     }
   `,
   styles: `
+    /* Vacío no deja un hueco entre lo que tiene a los lados */
+    :host:not(:has(*)) {
+      display: none;
+    }
     div {
       padding: 12px 16px;
       border: 1px solid #f1b5ae;

@@ -77,6 +77,8 @@ it('Inicio en el shell, con empresa, usuario, rol y establecimiento', async () =
 });
 
 it.each(MENU.flatMap((grupo) => grupo.items))('$ruta abre $etiqueta', async (item) => {
+  const productos = { total: 0, items: [] };
+  apollo.query.mockReturnValue(of({ data: { ...contextoFalso(), productos } }));
   const raiz = await abrir(item.ruta);
   expect(h1(raiz)).toBe(item.etiqueta);
   expect(raiz.querySelector('[aria-current=page]')?.textContent).toBe(item.etiqueta);

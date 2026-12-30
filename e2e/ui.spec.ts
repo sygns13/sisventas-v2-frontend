@@ -31,7 +31,7 @@ async function sinViolaciones(page: Page): Promise<void> {
   expect(violations).toEqual([]);
 }
 
-for (const seccion of ['chips', 'tabla', 'campos', 'totales']) {
+for (const seccion of ['chips', 'tabla', 'campos', 'selectores', 'totales']) {
   test(`visual: ${seccion}`, async ({ page }) => {
     await abrir(page);
     await expect(page.locator(`[data-prueba="${seccion}"]`)).toHaveScreenshot(`${seccion}.png`);
@@ -148,6 +148,41 @@ test('el diálogo exige el motivo y se maneja con el teclado', async ({ page }) 
   await page.getByRole('button', { name: 'Anular venta' }).click();
   await expect(dialogo.getByRole('textbox', { name: 'Motivo' })).toHaveValue('');
   await page.keyboard.press('Escape');
+  await expect(dialogo).toBeHidden();
+});
+
+test('selector: uno o varios, con el teclado, y diálogo de formulario', async ({ page }) => {
+  await abrir(page);
+  const uno = page.getByRole('combobox', { name: 'Producto', exact: true });
+  await uno.fill('pap');
+  await expect(page.getByRole('option', { name: 'Papel bond' })).toBeVisible();
+  await uno.press('ArrowDown');
+  await uno.press('Enter');
+  await expect(uno).toHaveValue('Papel bond A4 75 g');
+  // Un texto que no es una opción no queda como valor
+  await uno.fill('nada');
+  await uno.blur();
+  await expect(uno).toHaveValue('');
+  await expect(uno).toHaveAttribute('aria-invalid', 'true');
+
+  const elegidos = page.getByRole('list', { name: 'Elegidos' }).getByRole('listitem');
+  const varios = page.getByRole('combobox', { name: 'Productos del combo' });
+  for (const [texto, cantidad] of [
+    ['Silla ergonómica', 2],
+    ['Tóner láser', 2], // repetido
+  ] as const) {
+    await varios.fill(texto);
+    await page.getByRole('option', { name: texto }).click();
+    await expect(varios).toHaveValue('');
+    await expect(elegidos).toHaveCount(cantidad);
+  }
+  await page.getByRole('button', { name: 'Quitar Tóner' }).click();
+  await expect(elegidos).toHaveText([/Silla/]);
+  await sinViolaciones(page);
+
+  await page.getByRole('button', { name: 'Nueva marca' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nueva marca' });
+  await dialogo.getByRole('textbox').press('Enter');
   await expect(dialogo).toBeHidden();
 });
 

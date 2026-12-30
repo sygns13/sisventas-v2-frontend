@@ -57,6 +57,26 @@
   <sv-resumen-problema [problema]="problema()" [sueltos]="sueltos()" />
 </section>
 
+<section aria-labelledby="ui-selectores" data-prueba="selectores">
+  <h2 id="ui-selectores">Selectores, secciones y avisos</h2>
+  <sv-secciones etiqueta="Ejemplo de secciones" [secciones]="secciones" />
+  <sv-campo etiqueta="Producto">
+    <sv-selector [formControl]="uno" [buscar]="buscar" />
+  </sv-campo>
+  <sv-campo etiqueta="Productos del combo">
+    <sv-selector multiple [formControl]="varios" [buscar]="buscar" />
+  </sv-campo>
+  <sv-fallo-carga />
+  <div class="fila">
+    <button pButton type="button" (click)="alta.set(true)">Nueva marca</button>
+  </div>
+  <sv-dialogo-formulario titulo="Nueva marca" [(visible)]="alta" (guardar)="alta.set(false)">
+    <sv-campo etiqueta="Nombre de la marca">
+      <input pInputText [formControl]="marca" />
+    </sv-campo>
+  </sv-dialogo-formulario>
+</section>
+
 <section aria-labelledby="ui-acciones" data-prueba="acciones">
   <h2 id="ui-acciones">Diálogo</h2>
   <div class="fila">

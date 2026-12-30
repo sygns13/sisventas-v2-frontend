@@ -58,6 +58,15 @@ export function formatearImporte(valor: string | null | undefined): string {
   return valor.startsWith('-') ? `−\u00a0${importe}` : importe;
 }
 
+/** HALF_UP a `decimales`, solo para mostrar: un precio de 6 decimales se ve como "S/ 84.75". */
+export function redondearDecimal(valor: string, decimales: number): string {
+  const escalado = escalar(valor);
+  if (escalado === null) return valor;
+  const paso = 10n ** BigInt(ESCALA - decimales);
+  const absoluto = escalado < 0n ? -escalado : escalado;
+  return desescalar(((absoluto + paso / 2n) / paso) * paso * (escalado < 0n ? -1n : 1n));
+}
+
 /**
  * a − b exacto; null si alguno no es un decimal (N5). Con un campo que tiene error ("12.345" en un importe), pasar ''.
  */
@@ -65,10 +74,13 @@ export function restarDecimales(a: string, b: string): string | null {
   const x = escalar(a);
   const y = escalar(b);
   if (x === null || y === null) return null;
-  const resta = x - y;
-  const digitos = (resta < 0n ? -resta : resta).toString().padStart(ESCALA + 1, '0');
+  return desescalar(x - y);
+}
+
+function desescalar(valor: bigint): string {
+  const digitos = (valor < 0n ? -valor : valor).toString().padStart(ESCALA + 1, '0');
   const fraccion = digitos.slice(-ESCALA).replace(/0+$/, '');
-  return `${resta < 0n ? '-' : ''}${digitos.slice(0, -ESCALA)}${fraccion === '' ? '' : `.${fraccion}`}`;
+  return `${valor < 0n ? '-' : ''}${digitos.slice(0, -ESCALA)}${fraccion === '' ? '' : `.${fraccion}`}`;
 }
 
 function escalar(valor: string): bigint | null {

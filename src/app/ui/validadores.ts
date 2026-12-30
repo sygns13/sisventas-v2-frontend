@@ -10,6 +10,10 @@ export function soloDigitos(minimo: number, maximo = minimo): ValidatorFn {
       : { digitos: `Debe tener ${largo} dígitos, sin letras ni espacios.` };
 }
 
+/** Obligatorio: solo espacios no cuenta como dato. */
+export const conTexto: ValidatorFn = ({ value }: AbstractControl<string | null>) =>
+  value?.trim() ? null : { required: true };
+
 const MENSAJES: Record<string, string> = {
   required: 'Este dato es obligatorio.',
   email: 'El correo no es válido.',

@@ -1,0 +1,85 @@
+<div class="titulo">
+  <h2 id="sv-simulador">Simulador de precio</h2>
+  <span class="sv-tenue">Prueba cómo se calcula una línea de venta.</span>
+</div>
+<sv-campo etiqueta="Producto">
+  <sv-selector [formControl]="producto" [buscar]="opciones.productos" />
+</sv-campo>
+@if (unidades().length > 1) {
+  <label class="unidad"
+    >Unidad
+    <select #unidad class="sv-select" (change)="unidadId.set(unidad.value)">
+      @for (u of unidades(); track u.id) {
+        <option [value]="u.id" [selected]="u.id === unidadId()">{{ u.unidadMedida.nombre }}</option>
+      }
+    </select>
+  </label>
+}
+<div class="cantidad">
+  <button
+    pButton
+    type="button"
+    severity="secondary"
+    aria-label="Restar una unidad"
+    (click)="sumar(-1)"
+  >
+    −
+  </button>
+  <sv-campo etiqueta="Cantidad">
+    <sv-campo-numerico tipo="cantidad" mayorQueCero [formControl]="cantidad" />
+  </sv-campo>
+  <button
+    pButton
+    type="button"
+    severity="secondary"
+    aria-label="Sumar una unidad"
+    (click)="sumar(1)"
+  >
+    +
+  </button>
+</div>
+<sv-campo
+  etiqueta="Otros productos del pedido"
+  opcional
+  ayuda="Solo cuentan para un combo: no suman al total."
+>
+  <sv-selector multiple [formControl]="otros" [buscar]="opciones.productos" />
+</sv-campo>
+
+@if (simulacion.fallo()) {
+  <sv-fallo-carga (reintentar)="recargar()" />
+} @else if (motivo()) {
+  <p class="regla" role="status">{{ motivo() }}</p>
+} @else if (resultado(); as r) {
+  <div class="regla" role="status" [class.cumple]="r.promocion">
+    <strong>{{ regla()?.nombre ?? 'Sin promoción vigente' }}</strong>
+    @if (regla(); as datos) {
+      <span>{{ datos.texto }}</span>
+    }
+  </div>
+  <dl [attr.aria-busy]="simulacion.cargando()">
+    <dt>Precio de lista{{ r.incluyeImpuesto ? ' (con IGV)' : '' }}</dt>
+    <dd>{{ r.precioLista | svImporte }} × {{ r.cantidad }}</dd>
+    <dt>Descuento</dt>
+    <dd class="descuento">
+      {{ (+r.descuento > 0 ? '-' + r.descuento : r.descuento) | svImporte }}
+    </dd>
+    <dt>Subtotal sin IGV</dt>
+    <dd>{{ r.subtotal | svImporte }}</dd>
+    @if (+r.isc > 0) {
+      <dt>ISC</dt>
+      <dd>{{ r.isc | svImporte }}</dd>
+    }
+    <dt>IGV ({{ tasa() }} %)</dt>
+    <dd>{{ r.igv | svImporte }}</dd>
+    @if (+r.icbper > 0) {
+      <dt>ICBPER</dt>
+      <dd>{{ r.icbper | svImporte }}</dd>
+    }
+  </dl>
+  <p class="total">
+    <span>Total</span> <strong>{{ r.total | svImporte }}</strong>
+  </p>
+} @else {
+  <p class="sv-tenue">Elige un producto para ver su precio.</p>
+}

@@ -1,0 +1,122 @@
+<sv-encabezado-pagina area="Precios y promociones" titulo="Listas de precios">
+  @if (puedeEditar) {
+    <button pButton type="button" (click)="abrir(null)">Nueva lista</button>
+  }
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Precios y promociones" [secciones]="secciones" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema
+  [problema]="cambio.rechazo()?.problema ?? null"
+  [sueltos]="cambio.rechazo()?.sueltos ?? []"
+/>
+<section class="sv-panel" aria-label="Listas de precios">
+  <sv-tabla-paginada
+    etiqueta="Listas de precios"
+    vacio="Aún no hay listas. La primera será la predeterminada."
+    [columnas]="columnas"
+    [filas]="filas()"
+    [cargando]="consulta.cargando()"
+  >
+    <ng-template svCelda="nombre" let-fila>
+      <span class="nombre">
+        <a [routerLink]="['/precios/listas', fila.lista.id]">{{ fila.lista.nombre }}</a>
+        @if (fila.lista.predeterminada) {
+          <sv-chip-estado texto="Predeterminada" tipo="proceso" />
+        }
+      </span>
+    </ng-template>
+    <ng-template svCelda="estado" let-fila>
+      <sv-chip-estado
+        [texto]="fila.lista.activo ? 'Activa' : 'Inactiva'"
+        [tipo]="fila.lista.activo ? 'ok' : 'neutro'"
+      />
+    </ng-template>
+    <ng-template svCelda="acciones" let-fila>
+      <span class="acciones">
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [attr.aria-label]="'Editar ' + fila.lista.nombre"
+          (click)="abrir(fila.lista)"
+        >
+          Editar
+        </button>
+        @if (!fila.lista.predeterminada) {
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [attr.aria-label]="(fila.lista.activo ? 'Desactivar ' : 'Activar ') + fila.lista.nombre"
+            [disabled]="cambio.ocupado()"
+            (click)="alternar(fila.lista)"
+          >
+            {{ fila.lista.activo ? 'Desactivar' : 'Activar' }}
+          </button>
+          @if (fila.lista.activo) {
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [attr.aria-label]="'Predeterminar ' + fila.lista.nombre"
+              [disabled]="cambio.ocupado()"
+              (click)="predeterminar(fila.lista)"
+            >
+              Predeterminar
+            </button>
+          }
+        }
+      </span>
+    </ng-template>
+  </sv-tabla-paginada>
+</section>
+
+<sv-dialogo-formulario
+  ancho="560px"
+  [titulo]="editada() ? 'Editar lista de precios' : 'Nueva lista de precios'"
+  [ocupado]="guardado.ocupado()"
+  [(visible)]="dialogo"
+  (guardar)="guardar()"
+>
+  <ng-container [formGroup]="formulario">
+    <sv-campo etiqueta="Nombre">
+      <input pInputText formControlName="nombre" autocomplete="off" />
+    </sv-campo>
+    <label class="sv-casilla">
+      <input type="checkbox" formControlName="incluyeImpuesto" />
+      Los precios incluyen IGV (no cambia si la lista ya tiene precios)
+    </label>
+    <label class="sv-casilla">
+      <input type="checkbox" formControlName="derivarPorFactor" />
+      Calcular con el factor las unidades sin precio propio
+    </label>
+    @if (formulario.controls.derivarPorFactor.value) {
+      <sv-campo etiqueta="Redondeo del precio calculado">
+        <select class="sv-select" formControlName="redondeoDerivado">
+          <option value="TRUNCAR_2">Cortar a 2 decimales</option>
+          <option value="HALF_UP_2">Redondear a 2 decimales</option>
+        </select>
+      </sv-campo>
+    }
+    <div class="sv-rejilla">
+      <sv-campo etiqueta="Rige desde">
+        <input pInputText type="date" formControlName="vigenteDesde" />
+      </sv-campo>
+      <sv-campo etiqueta="Hasta" opcional>
+        <input pInputText type="date" formControlName="vigenteHasta" />
+      </sv-campo>
+    </div>
+    <sv-casillas-establecimientos
+      etiqueta="Establecimientos (ninguno: disponible para todos)"
+      formControlName="establecimientoIds"
+      [locales]="consulta.datos()?.establecimientos ?? []"
+    />
+  </ng-container>
+  <sv-resumen-problema
+    [problema]="guardado.rechazo()?.problema ?? null"
+    [sueltos]="guardado.rechazo()?.sueltos ?? []"
+  />
+</sv-dialogo-formulario>

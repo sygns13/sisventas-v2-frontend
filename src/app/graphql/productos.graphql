@@ -1,0 +1,34 @@
+# Selector de productos: por nombre, código o código de barras.
+query Productos_Buscar($buscar: String, $tamano: Int = 20) {
+  productos(buscar: $buscar, tamano: $tamano) {
+    items {
+      id
+      codigo
+      nombre
+    }
+  }
+}
+
+# Un producto elegido: sus unidades de venta y la promoción que lo alcanza.
+query Productos_Elegido($id: ID!, $establecimientoId: ID) {
+  producto(id: $id) {
+    id
+    codigo
+    nombre
+    unidades {
+      id
+      factor
+      esBase
+      unidadMedida {
+        id
+        nombre
+      }
+    }
+    promocionVigente(establecimientoId: $establecimientoId) {
+      id
+      nombre
+      tipo
+      regla
+    }
+  }
+}
