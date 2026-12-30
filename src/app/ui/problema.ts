@@ -6,6 +6,8 @@ export interface Problema {
   readonly status?: number;
   readonly detail?: string;
   readonly errors?: Readonly<Record<string, readonly string[]>>;
+  /** Clientes: el que ya tiene ese documento (R372). */
+  readonly clienteId?: string;
 }
 
 /**

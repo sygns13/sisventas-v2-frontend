@@ -4,6 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { map } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
+import { AltaCliente } from '../features/clientes/alta-cliente';
 import { Buscador } from '../ui/buscador';
 import { Campo } from '../ui/campo';
 import { CampoNumerico } from '../ui/campo-numerico';
@@ -37,6 +38,7 @@ const CHIP: Record<string, TipoChip> = { Activo: 'ok', 'Stock bajo': 'advertenci
     ReactiveFormsModule,
     ButtonDirective,
     InputText,
+    AltaCliente,
     Buscador,
     Campo,
     CampoNumerico,
@@ -129,6 +131,8 @@ export class CatalogoUi {
 
   protected readonly dialogo = signal(false);
   protected readonly motivo = signal('');
+  /** Id que devuelve el alta rápida de cliente. */
+  protected readonly elegido = signal('');
 
   protected chip(estado: string): TipoChip {
     return CHIP[estado] ?? 'neutro';

@@ -40,8 +40,8 @@ for (const seccion of ['chips', 'tabla', 'campos', 'selectores', 'totales']) {
 
 test('visual: shell con establecimiento', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('link', { name: 'Clientes' }).click();
-  await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible();
+  await page.getByRole('link', { name: 'Reportes' }).click(); // aún en construcción
+  await expect(page.getByRole('heading', { name: 'Reportes' })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.mouse.move(700, 500);
   // Sin la esquina del aviso de licencia de PrimeUI: usa la fuente del sistema, distinta en la CI
@@ -195,6 +195,37 @@ test('selector: uno o varios, con el teclado, y diálogo de formulario', async (
   const dialogo = page.getByRole('dialog', { name: 'Nueva marca' });
   await dialogo.getByRole('textbox').press('Enter');
   await expect(dialogo).toBeHidden();
+});
+
+test('alta rápida de cliente: si el documento ya existe, ofrece usar ese cliente', async ({
+  page,
+}) => {
+  await abrir(page);
+  await page.route('**/api/clientes/clientes', (ruta) =>
+    ruta.fulfill({
+      status: 422,
+      contentType: 'application/problem+json',
+      json: {
+        title: 'Datos inválidos',
+        status: 422,
+        detail: 'Revise los campos marcados.',
+        errors: { numeroDocumento: ['Ya existe un cliente con ese documento.'] },
+        clienteId: 'c42',
+      },
+    }),
+  );
+  await page.getByRole('button', { name: 'Alta rápida de cliente' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nuevo cliente' });
+  await dialogo.getByRole('combobox', { name: 'Tipo de documento' }).selectOption('DNI');
+  await dialogo.getByRole('textbox', { name: 'Número' }).fill('40000001');
+  await dialogo.getByRole('textbox', { name: 'Nombre' }).fill('Juan Pérez');
+  await dialogo.getByRole('button', { name: 'Registrar' }).click();
+  await expect(dialogo.getByRole('alert')).toBeVisible();
+  await expect(dialogo).toHaveScreenshot('alta-cliente.png');
+  await sinViolaciones(page);
+  await dialogo.getByRole('button', { name: 'Usar el cliente existente' }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(page.locator('[data-prueba="cliente"]')).toHaveText('c42');
 });
 
 test('la tabla pagina y buscar vuelve a la primera página', async ({ page }) => {

@@ -1,0 +1,40 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.documento {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  sv-campo {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  // A la altura de los campos, que llevan su etiqueta encima
+  > button {
+    margin-top: 22px;
+    white-space: nowrap;
+  }
+}
+p {
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+.correo {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  sv-campo {
+    flex: 1;
+  }
+  button {
+    margin-top: 22px;
+  }
+}

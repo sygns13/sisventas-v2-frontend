@@ -80,6 +80,12 @@ export const routes: Routes = [
         data: { permiso: 'precios:leer' } satisfies Acceso,
         loadChildren: () => import('./features/precios/precios.routes').then((m) => m.rutasPrecios),
       },
+      {
+        path: 'clientes',
+        title: 'Clientes · SisVentas',
+        data: { permiso: 'clientes:leer' } satisfies Acceso,
+        loadComponent: () => import('./features/clientes/clientes').then((m) => m.Clientes),
+      },
       enConstruccion('configuracion/modulos', 'Módulos', 'Configuración', {
         permiso: 'organizacion:configurar',
       }),

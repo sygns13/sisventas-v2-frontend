@@ -126,6 +126,56 @@ test('Descuento manual', async ({ page }) => {
   await comprobar(page, 'descuento');
 });
 
+test('Clientes: listado, detalle y diálogo con la consulta a SUNAT', async ({ page }) => {
+  await abrir(page, '/clientes', 'Clientes');
+  const detalle = page.getByRole('complementary');
+  await expect(detalle).toContainText('S/ 6,460.00');
+  await comprobar(page, 'clientes');
+
+  await page.getByRole('button', { name: 'Inversiones Pacífico' }).click();
+  await expect(detalle).toContainText('Línea de S/ 5,000.00 bloqueada mientras figure');
+  await comprobar(page, 'clientes-no-habido');
+  await page.getByRole('button', { name: 'Juan Pérez' }).click();
+  await expect(detalle).toContainText('Persona natural');
+  await expect(page.getByRole('button', { name: 'Actualizar condición' })).toHaveCount(0);
+
+  await page.route('**/api/clientes/contribuyentes/*', (ruta) =>
+    ruta.fulfill({
+      json: {
+        ruc: '20131312955',
+        razonSocial: 'COMERCIAL LOS ANDES S.A.C.',
+        direccion: 'AV. GRAU 123',
+        ubigeo: '150101',
+        condicionSunat: 'HABIDO',
+        estadoContribuyente: 'ACTIVO',
+        consultadoEn: '2026-12-22T15:04:05Z',
+      },
+    }),
+  );
+  await page.getByRole('button', { name: 'Nuevo cliente' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nuevo cliente' });
+  const numero = dialogo.getByRole('textbox', { name: 'Número' });
+  await numero.fill('20131312954');
+  await dialogo.getByRole('button', { name: 'Consultar SUNAT' }).click();
+  await expect(numero).toHaveAccessibleDescription('El RUC no es válido.');
+  await numero.fill('20131312955');
+  await dialogo.getByRole('button', { name: 'Consultar SUNAT' }).click();
+  await expect(dialogo.getByRole('status')).toHaveText('En SUNAT: Activo · Habido');
+  await expect(dialogo.getByRole('textbox', { name: 'Nombre' })).toHaveValue(/LOS ANDES/);
+  await dialogo.getByRole('combobox', { name: 'Registrar a mano' }).selectOption('No habido');
+  await expect(dialogo.getByRole('textbox', { name: 'Estado' })).toBeVisible();
+  await expect(dialogo).toHaveScreenshot('cliente-dialogo.png');
+  await sinViolaciones(page);
+});
+
+test('un vendedor registra clientes, pero no ve el crédito en el diálogo', async ({ page }) => {
+  await abrir(page, '/clientes', 'Clientes', ['vendedor']);
+  await page.getByRole('button', { name: 'Editar datos' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Editar cliente' });
+  await expect(dialogo.getByRole('textbox', { name: 'Nombre' })).toHaveValue(/Andina/);
+  await expect(dialogo.getByText('Línea de crédito')).toHaveCount(0);
+});
+
 test('un vendedor consulta, pero no edita', async ({ page }) => {
   await abrir(page, '/precios', 'Precios y promociones', ['vendedor']);
   await expect(page.getByRole('cell', { name: 'Combo oficina' })).toBeVisible();
