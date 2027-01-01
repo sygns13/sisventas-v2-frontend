@@ -6,7 +6,8 @@ dotenv: ['../plataforma/.env', '../plataforma/versions.env']
 vars:
   # Misma versión que @playwright/test en package.json
   IMG_PLAYWRIGHT: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-  HUMO: docker compose -f compose.humo.yaml
+  # -p: el COMPOSE_PROJECT_NAME de plataforma/.env pisa el `name` del archivo, y `down` bajaría el frontend del stack
+  HUMO: docker compose -p sisventas-v2-frontend-humo -f compose.humo.yaml
 
 tasks:
   default:

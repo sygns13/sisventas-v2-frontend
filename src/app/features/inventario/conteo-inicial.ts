@@ -73,6 +73,16 @@ export class ConteoInicial {
     this.avances().filter(({ totalAvisos }) => totalAvisos > 0),
   );
 
+  /** Sin avance, pero con el conteo en curso: no se pudo leer (error parcial). */
+  protected readonly fallo = computed(
+    () =>
+      this.consulta.fallo() ||
+      (!!this.consulta.datos() &&
+        !this.consulta.datos()?.conteoInicial &&
+        !this.consulta.cargando() &&
+        this.almacenes.inicializando()),
+  );
+
   protected readonly cierre = new Comando();
   /** Cierre que la API no hizo porque hay productos por revisar (R641). */
   protected readonly porConfirmar = signal<{ readonly id: string; readonly total: number } | null>(

@@ -7,14 +7,21 @@ import { EMPRESA_B, variable } from './keycloak';
 
 const CONTEXTO = { ventas: 'VENTAS', facturacion: 'FACTURACION' } as const;
 
-/** Evento v1 de la empresa B, con el sobre de los contratos; espera a que JetStream lo guarde. */
+/** UUIDv7: el sobre no admite otros. */
+export function uuid7(): string {
+  const ms = Date.now().toString(16).padStart(12, '0');
+  return `${ms.slice(0, 8)}-${ms.slice(8)}-7${randomUUID().slice(15)}`;
+}
+
+/** Evento v1 de la empresa B, con el sobre de los contratos; espera a que JetStream lo guarde. Uno con `version` ya vista se ignora. */
 export async function publicar(
   contexto: keyof typeof CONTEXTO,
   evento: string,
   agregado: string,
+  version: number,
   data: object,
 ): Promise<void> {
-  const id = randomUUID();
+  const id = uuid7();
   const sobre = JSON.stringify({
     specversion: '1.0',
     id,
@@ -24,9 +31,9 @@ export async function publicar(
     time: new Date().toISOString(),
     datacontenttype: 'application/json',
     tenantid: EMPRESA_B,
-    correlationid: randomUUID(),
+    correlationid: uuid7(),
     traceparent: `00-${randomUUID().replaceAll('-', '')}-00f067aa0ba902b7-01`,
-    aggregateversion: 1,
+    aggregateversion: version,
     data,
   });
   const asunto = `sv.${contexto}.${evento.replace(/(?!^)([A-Z])/g, '_$1').toLowerCase()}.v1`;

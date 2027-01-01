@@ -1,7 +1,7 @@
 <sv-encabezado-pagina area="Inventario" titulo="Conteo inicial" />
 <sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
 
-@if (consulta.fallo()) {
+@if (fallo()) {
   <sv-fallo-carga (reintentar)="consulta.recargar()" />
 }
 <sv-resumen-problema
@@ -89,7 +89,7 @@
       }
     </section>
   }
-} @else if (consulta.datos()) {
+} @else if (consulta.datos() && !almacenes.inicializando()) {
   <section class="sv-panel" aria-label="Sin conteo en curso">
     <p>No hay un conteo inicial en curso. <a routerLink="/inventario">Ver el stock</a></p>
   </section>

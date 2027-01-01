@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { APIRequestContext, Browser, expect, Page, request, test } from '@playwright/test';
 import { EMPRESA_B, escribirClave, idDe, preparar, sql } from './keycloak';
-import { publicar } from './nats';
+import { publicar, uuid7 } from './nats';
 
 // Inventario contra el stack, con la empresa B de la semilla: la prueba enciende sus módulos, crea dos almacenes y un producto con
 // lotes, y al terminar deja el stock en 0, lo da todo de baja y devuelve los módulos a como estaban (como la e2e de inventario).
@@ -89,16 +89,21 @@ async function encenderModulos(): Promise<void> {
     .toBe('t');
 }
 
-/** Cierra el conteo inicial de todos los establecimientos de B, también los que dejaron otras pruebas. */
-async function cerrarConteos(): Promise<void> {
-  const estado = () => inventario(`SELECT estado FROM estado_tenant WHERE ${DE_B}`);
-  if (estado() === 'INICIALIZANDO') {
-    const locales = inventario(`SELECT id FROM r_establecimientos WHERE activo AND ${DE_B}`);
-    for (const id of locales.split(/\s+/)) {
-      await pedir('POST', `/inventario/conteo-inicial/${id}/cerrar`, { aceptarAvisos: true });
-    }
+const estadoInventario = () => inventario(`SELECT estado FROM estado_tenant WHERE ${DE_B}`);
+
+/** Cierra el conteo inicial de los establecimientos de B, también los que dejaron otras pruebas, salvo el de origen. */
+async function cerrarOtrosConteos(): Promise<void> {
+  // Otras pruebas borran sus establecimientos de organizacion, pero no de la réplica: el avance no podría mostrarlos
+  const vigentes = sql(`SELECT id FROM establecimientos WHERE ${DE_B}`).split(/\s+/);
+  inventario(`UPDATE r_establecimientos SET activo = false
+    WHERE ${DE_B} AND activo AND id NOT IN (${vigentes.map((id) => `'${id}'`).join()})`);
+  if (estadoInventario() !== 'INICIALIZANDO') return;
+  const locales = inventario(
+    `SELECT id FROM r_establecimientos WHERE activo AND id <> '${origen}' AND ${DE_B}`,
+  );
+  for (const id of locales.split(/\s+/)) {
+    await pedir('POST', `/inventario/conteo-inicial/${id}/cerrar`, { aceptarAvisos: true });
   }
-  expect(estado()).toBe('ACTIVO');
 }
 
 const mover = (tipo: string, establecimientoId: string, motivoCodigo: string, linea: object) =>
@@ -178,7 +183,7 @@ test.beforeAll(async ({ browser }, { project }) => {
       ),
     )
     .toBe('3');
-  await cerrarConteos();
+  await cerrarOtrosConteos();
   limpieza.push(vaciar);
 });
 
@@ -201,6 +206,20 @@ async function ingresar(page: Page, ruta: string): Promise<void> {
   await page.getByRole('button', { name: `Almacén 1 ${marca}` }).click();
 }
 
+test('conteo inicial: al finalizar el último establecimiento, el inventario queda activo', async ({
+  page,
+}) => {
+  test.skip(estadoInventario() === 'ACTIVO', 'B ya tenía Inventario encendido y contado');
+  await ingresar(page, '/inventario');
+  await page.getByRole('link', { name: 'Ver el avance' }).click();
+  const fila = page.getByRole('row', { name: `Almacén 1 ${marca}` });
+  await expect(fila).toContainText('En curso');
+  await fila.getByRole('button', { name: 'Finalizar conteo' }).click();
+  await expect(page.getByText('No hay un conteo inicial en curso')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Conteo inicial' })).toHaveCount(0);
+  expect(estadoInventario()).toBe('ACTIVO');
+});
+
 test('ingreso con lote nuevo y transferencia con guía, hasta que SUNAT la acepta', async ({
   page,
 }) => {
@@ -212,7 +231,7 @@ test('ingreso con lote nuevo y transferencia con guía, hasta que SUNAT la acept
   };
   const elegirProducto = async () => {
     await dialogo.getByRole('combobox', { name: 'Producto' }).fill(marca);
-    const opcion = page.getByRole('option', { name: marca });
+    const opcion = page.getByRole('option', { name: `Yogur ${marca}` });
     await opcion.click();
     await expect(opcion).toBeHidden();
   };
@@ -257,13 +276,13 @@ test('ingreso con lote nuevo y transferencia con guía, hasta que SUNAT la acept
     `SELECT id FROM documentos_movimiento WHERE ${DE_B} AND tipo = 'TRANSFERENCIA' AND establecimiento_id = '${origen}'`,
   );
   const guia = {
-    guiaId: randomUUID(),
+    guiaId: uuid7(),
     origenTipo: 'TRANSFERENCIA',
     origenId: transferencia,
     serie: 'T001',
     numero: 12,
   };
-  await publicar('facturacion', 'GuiaRemisionEmitida', guia.guiaId, {
+  await publicar('facturacion', 'GuiaRemisionEmitida', guia.guiaId, 1, {
     ...guia,
     estado: 'FIRMADO',
     cdr: null,
@@ -273,7 +292,7 @@ test('ingreso con lote nuevo y transferencia con guía, hasta que SUNAT la acept
       `SELECT guia->>'guiaId', guia->>'estado' FROM documentos_movimiento WHERE id = '${transferencia}'`,
     );
   await expect.poll(estado).toBe(`${guia.guiaId}|PENDIENTE`);
-  await publicar('facturacion', 'GuiaRemisionEstadoCambiado', guia.guiaId, {
+  await publicar('facturacion', 'GuiaRemisionEstadoCambiado', guia.guiaId, 2, {
     ...guia,
     estado: 'ACEPTADO',
     cdr: { codigo: '0', descripcion: 'Aceptada', observaciones: [] },
@@ -297,7 +316,7 @@ test('el stock se actualiza solo tras una venta', async ({ page }) => {
   page.on('framenavigated', () => navegaciones++);
 
   const venta = {
-    ventaId: randomUUID(),
+    ventaId: uuid7(),
     establecimientoId: origen,
     lineas: [
       {
@@ -310,12 +329,12 @@ test('el stock se actualiza solo tras una venta', async ({ page }) => {
       },
     ],
   };
-  await publicar('ventas', 'VentaPorConfirmar', venta.ventaId, venta);
+  await publicar('ventas', 'VentaPorConfirmar', venta.ventaId, 1, venta);
   await expect(celdas.nth(1)).toHaveText('7');
   await expect(celdas.nth(2)).toHaveText('5');
 
   const reservaId = inventario(`SELECT id FROM reservas WHERE venta_id = '${venta.ventaId}'`);
-  await publicar('ventas', 'VentaConfirmada', venta.ventaId, {
+  await publicar('ventas', 'VentaConfirmada', venta.ventaId, 2, {
     ...venta,
     reservaId,
     comprobante: { tipo: '01', serie: 'F001', numero: 412 },

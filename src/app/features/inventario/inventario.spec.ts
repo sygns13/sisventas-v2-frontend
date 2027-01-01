@@ -194,6 +194,14 @@ it('finalizar con avisos pide confirmar; solo en los establecimientos propios', 
   ]);
 });
 
+it('un avance que no se pudo leer no se confunde con un conteo terminado', async () => {
+  const { raiz } = await abrir(ConteoInicial, [], {
+    datos: { ...DATOS, Inventario_Conteo: { conteoInicial: null } },
+  });
+  expect(raiz.textContent).not.toContain('No hay un conteo inicial en curso');
+  expect(raiz.querySelector('sv-fallo-carga')).not.toBeNull();
+});
+
 it('un lote se edita con su versión; si cambió, se relee y se avisa', async () => {
   const modificarLote = vi
     .fn()
