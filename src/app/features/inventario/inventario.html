@@ -1,0 +1,107 @@
+<sv-encabezado-pagina area="Gestión" titulo="Inventario">
+  <div class="sv-filtros">
+    <sv-selector-almacen />
+    @if (almacenes.puedeMover()) {
+      <button pButton type="button" (click)="dialogo.abrir()">Registrar movimiento</button>
+    }
+  </div>
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
+
+@if (almacenes.inicializando()) {
+  <p class="aviso" role="status">
+    Falta terminar el conteo inicial: las ventas aún no descuentan stock.
+    <a routerLink="/inventario/conteo-inicial">Ver el avance</a>
+  </p>
+}
+@if (consulta.fallo() || hoy.fallo()) {
+  <sv-fallo-carga (reintentar)="recargar()" />
+}
+<div class="columnas">
+  <section class="sv-panel" aria-labelledby="sv-stock">
+    <div class="cabecera">
+      <h2 id="sv-stock">Stock por producto</h2>
+      <div class="estados" role="group" aria-label="Filtrar stock">
+        @for (filtro of filtros(); track filtro.etiqueta) {
+          <button
+            type="button"
+            [attr.aria-pressed]="filtro.estado === estado()"
+            (click)="estado.set(filtro.estado)"
+          >
+            {{ filtro.etiqueta }} <span>{{ filtro.cuenta }}</span>
+          </button>
+        }
+      </div>
+    </div>
+    <div class="sv-filtros">
+      <sv-buscador ejemplo="Nombre o SKU" [(busqueda)]="busqueda" />
+      <label
+        >Categoría
+        <select #cat class="sv-select" (change)="categoria.set(cat.value)">
+          <option value="">Todas</option>
+          @for (opcion of consulta.datos()?.categorias?.items; track opcion.id) {
+            <option [value]="opcion.id">{{ opcion.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label
+        >Marca
+        <select #mar class="sv-select" (change)="marca.set(mar.value)">
+          <option value="">Todas</option>
+          @for (opcion of consulta.datos()?.marcas?.items; track opcion.id) {
+            <option [value]="opcion.id">{{ opcion.nombre }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <sv-tabla-paginada
+      etiqueta="Stock por producto"
+      vacio="No hay productos con esos filtros."
+      [columnas]="columnas"
+      [filas]="consulta.datos()?.inventario?.items ?? []"
+      [total]="consulta.datos()?.inventario?.total ?? 0"
+      [cargando]="consulta.cargando()"
+      [(pagina)]="pagina"
+    >
+      <ng-template svCelda="producto" let-fila>
+        <div class="producto">
+          <strong>{{ fila.producto.nombre }}</strong>
+          <span>{{ fila.producto.codigo }}</span>
+        </div>
+      </ng-template>
+      <ng-template svCelda="disponible" let-fila>
+        <strong>{{ fila.disponibleBase | svCantidad }}</strong>
+      </ng-template>
+      <ng-template svCelda="reservado" let-fila>{{ fila.reservadoBase | svCantidad }}</ng-template>
+      <ng-template svCelda="minimo" let-fila>{{ fila.minimo | svCantidad }}</ng-template>
+      <ng-template svCelda="estado" let-fila>
+        <sv-chip-estado [texto]="chip(fila.estado).texto" [tipo]="chip(fila.estado).tipo" />
+      </ng-template>
+    </sv-tabla-paginada>
+  </section>
+
+  <aside class="sv-panel" aria-labelledby="sv-hoy">
+    <h2 id="sv-hoy">Movimientos de hoy</h2>
+    <ol>
+      @for (documento of hoy.datos()?.movimientosHoy?.items; track documento.id) {
+        <li>
+          <time [attr.datetime]="documento.creadoEn">{{ hora(documento.creadoEn) }}</time>
+          <div>
+            <strong>{{ titulo(documento, almacenes.elegidoId()) }}</strong>
+            <span>{{ resumen(documento, almacenes.elegidoId()) }}</span>
+          </div>
+        </li>
+      } @empty {
+        <li class="sv-tenue">{{ hoy.cargando() ? 'Cargando…' : 'Aún no hay movimientos.' }}</li>
+      }
+    </ol>
+    @if (
+      (hoy.datos()?.movimientosHoy?.total ?? 0) > (hoy.datos()?.movimientosHoy?.items ?? []).length
+    ) {
+      <a routerLink="/inventario/kardex"
+        >Ver los {{ hoy.datos()?.movimientosHoy?.total }} en el kardex</a
+      >
+    }
+  </aside>
+</div>
+<sv-dialogo-movimiento #dialogo (registrado)="recargar()" />

@@ -1,0 +1,62 @@
+<sv-encabezado-pagina area="Inventario" titulo="Transferencias">
+  <div class="sv-filtros">
+    <sv-selector-almacen />
+    @if (almacenes.puedeMover()) {
+      <button pButton type="button" (click)="dialogo.abrir({ tipo: 'TRANSFERENCIA' })">
+        Nueva transferencia
+      </button>
+    }
+  </div>
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<section class="sv-panel" aria-label="Transferencias">
+  <div class="sv-filtros">
+    <label
+      >Guía
+      <select #gui class="sv-select" (change)="estadoGuia.set($any(gui.value))">
+        <option value="">Todas, con o sin guía</option>
+        <option value="PENDIENTE">Pendiente</option>
+        <option value="ACEPTADA">Aceptada</option>
+        <option value="RECHAZADA">Rechazada</option>
+      </select>
+    </label>
+    <sv-filtro-periodo [periodo]="periodo" />
+    @if (hayPendientes()) {
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [disabled]="consulta.cargando()"
+        (click)="consulta.recargar()"
+      >
+        Actualizar guías
+      </button>
+    }
+  </div>
+  <sv-tabla-paginada
+    etiqueta="Transferencias"
+    vacio="No hay transferencias con esos filtros."
+    [columnas]="columnas"
+    [filas]="consulta.datos()?.transferencias?.items ?? []"
+    [total]="consulta.datos()?.transferencias?.total ?? 0"
+    [cargando]="consulta.cargando()"
+    [(pagina)]="pagina"
+  >
+    <ng-template svCelda="fecha" let-fila>{{ fechaHora(fila.creadoEn) }}</ng-template>
+    <ng-template svCelda="origen" let-fila>{{ fila.origen.nombre }}</ng-template>
+    <ng-template svCelda="destino" let-fila>{{ fila.destino.nombre }}</ng-template>
+    <ng-template svCelda="productos" let-fila>
+      {{ resumen(fila) }}
+      <span class="detalle">{{ fila.motivo }}</span>
+    </ng-template>
+    <ng-template svCelda="guia" let-fila>
+      <sv-chip-estado [texto]="chipGuia(fila.guia).texto" [tipo]="chipGuia(fila.guia).tipo" />
+      <span class="detalle">{{ numeroGuia(fila.guia) }}</span>
+    </ng-template>
+  </sv-tabla-paginada>
+</section>
+<sv-dialogo-movimiento #dialogo (registrado)="consulta.recargar()" />

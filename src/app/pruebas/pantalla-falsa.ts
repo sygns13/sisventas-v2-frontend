@@ -2,8 +2,9 @@ import { inputBinding, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Apollo } from 'apollo-angular';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { Contexto } from '../core/contexto/contexto';
+import { Suscripciones } from '../core/graphql/suscripciones';
 import { Permisos } from '../core/sesion/permisos';
 
 interface Consulta {
@@ -26,11 +27,14 @@ export async function abrirPantalla<T>(
     servicios = [],
     permisos = ['catalogo:editar', 'precios:editar', 'clientes:editar', 'clientes:credito'],
     entradas = {},
+    establecimientos = [],
   }: {
     readonly datos: Datos;
-    readonly servicios?: readonly { provide: unknown; useValue: unknown }[];
+    readonly servicios?: readonly (Type<unknown> | { provide: unknown; useValue: unknown })[];
     readonly permisos?: readonly string[];
     readonly entradas?: Readonly<Record<string, unknown>>;
+    /** Los del usuario; el primero es el que está en uso. */
+    readonly establecimientos?: readonly { readonly id: string; readonly nombre: string }[];
   },
 ) {
   const consultas = vi.fn(({ query, variables }: Consulta): Observable<{ data: unknown }> => {
@@ -41,12 +45,22 @@ export async function abrirPantalla<T>(
       data: typeof respuesta === 'function' ? (respuesta as Lectura)(variables) : respuesta,
     });
   });
+  /** Emite un aviso en todas las suscripciones abiertas. */
+  const avisos = new Subject<unknown>();
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: Apollo, useValue: { query: consultas } },
+      { provide: Apollo, useValue: { query: consultas, subscribe: () => avisos } },
+      { provide: Suscripciones, useValue: { reconectado: new Subject<void>() } },
       { provide: Permisos, useValue: { puede: (p: string) => permisos.includes(p) } },
-      { provide: Contexto, useValue: { establecimiento: () => null, tieneModulo: () => true } },
+      {
+        provide: Contexto,
+        useValue: {
+          establecimiento: () => establecimientos[0] ?? null,
+          establecimientos: () => establecimientos,
+          tieneModulo: () => true,
+        },
+      },
       ...servicios,
     ],
   });
@@ -71,6 +85,7 @@ export async function abrirPantalla<T>(
     vista,
     raiz,
     consultas,
+    avisos,
     asentar,
     pulsar: async (texto: string) => {
       const boton = buscar('button', texto);

@@ -32,6 +32,8 @@ export default defineConfig({
     { name: 'datos', testMatch: 'stack.datos.ts', teardown: 'limpieza' },
     { name: 'limpieza', testMatch: 'stack.limpieza.ts' },
     { name: 'stack', testMatch: 'stack.spec.ts', dependencies: ['datos'], use: chromium },
+    // Empresa B con Inventario encendido: después de `stack`, que comprueba que lo tiene apagado (ver Taskfile)
+    { name: 'inventario', testMatch: 'stack.inventario.ts', use: chromium },
     {
       name: 'ui',
       testMatch: ['ui.spec.ts', 'pantallas.spec.ts'],

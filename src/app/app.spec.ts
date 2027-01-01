@@ -3,7 +3,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Apollo } from 'apollo-angular';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { App } from './app';
 import { crearAppConfig } from './app.config';
 import { CONFIGURACION } from './core/config/configuracion';
@@ -17,7 +17,7 @@ const configuracion = {
   idpClienteId: 'sisventas-spa',
 };
 const VACIO = { total: 0, items: [] };
-const apollo = { query: vi.fn() };
+const apollo = { query: vi.fn(), subscribe: () => NEVER };
 const navegador = { ir: vi.fn(), recargar: vi.fn() };
 let sesion: ReturnType<typeof sesionFalsa>;
 

@@ -1,0 +1,47 @@
+# Transferencias de un almacén, como origen o destino. El estado de su guía no llega por suscripción (R639).
+query Inventario_Transferencias(
+  $establecimientoId: ID!
+  $desde: Date
+  $hasta: Date
+  $estadoGuia: EstadoGuia
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  transferencias(
+    establecimientoId: $establecimientoId
+    desde: $desde
+    hasta: $hasta
+    estadoGuia: $estadoGuia
+    pagina: $pagina
+    tamano: $tamano
+  ) {
+    total
+    items {
+      id
+      creadoEn
+      origen {
+        id
+        nombre
+      }
+      destino {
+        id
+        nombre
+      }
+      motivo
+      guia {
+        estado
+        serie
+        numero
+      }
+      movimientos {
+        id
+        tipo
+        cantidadBase
+        producto {
+          id
+          nombre
+        }
+      }
+    }
+  }
+}

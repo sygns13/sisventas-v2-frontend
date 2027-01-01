@@ -1,9 +1,12 @@
-# Catálogo: tabla, filtros y panel de detalle (04-catalogo §7). Existencias: con 07 (14 T8).
+# Catálogo: tabla, filtros y panel de detalle (04-catalogo §7). Stock del establecimiento en uso, si hay uno y el
+# módulo Inventario está encendido (R640).
 query Catalogo_Listado(
   $buscar: String
   $categoriaId: ID
   $activo: Boolean = true
   $establecimientoId: ID
+  $almacenId: ID! = ""
+  $conStock: Boolean! = false
   $pagina: Int = 0
   $tamano: Int = 20
 ) {
@@ -51,6 +54,9 @@ query Catalogo_Listado(
       promocionVigente(establecimientoId: $establecimientoId) {
         id
         nombre
+      }
+      existencias(establecimientoId: $almacenId) @include(if: $conStock) {
+        disponibleBase
       }
     }
   }

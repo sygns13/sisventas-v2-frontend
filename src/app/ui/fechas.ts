@@ -35,3 +35,19 @@ export function periodo(desde: string, hasta: string, hoy = fechaEnLima()): stri
   const texto = (f: string) => (cerca ? fechaLarga(f).slice(0, 5) : fechaLarga(f));
   return `${texto(desde)}\u00a0–\u00a0${texto(hasta)}`;
 }
+
+const HORA_LIMA = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Lima',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** Hora en Lima de un instante: "14:05". */
+export function horaEnLima(instante: string): string {
+  return HORA_LIMA.format(new Date(instante));
+}
+
+/** "30/12/2026 14:05", en Lima. */
+export function fechaHora(instante: string): string {
+  return `${fechaLarga(fechaEnLima(instante))} ${horaEnLima(instante)}`;
+}

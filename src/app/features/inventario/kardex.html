@@ -1,0 +1,50 @@
+<sv-encabezado-pagina area="Inventario" titulo="Kardex">
+  <div class="sv-filtros"><sv-selector-almacen /></div>
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<section class="sv-panel" aria-label="Kardex">
+  <div class="sv-filtros">
+    <sv-campo class="elegir" etiqueta="Producto">
+      <sv-selector ejemplo="Todos" [formControl]="filtroProducto" [buscar]="opciones.productos" />
+    </sv-campo>
+    <label
+      >Movimiento
+      <select #tip class="sv-select" (change)="tipo.set($any(tip.value))">
+        <option value="">Todos</option>
+        @for (opcion of tipos; track opcion[0]) {
+          <option [value]="opcion[0]">{{ opcion[1] }}</option>
+        }
+      </select>
+    </label>
+    <sv-filtro-periodo [periodo]="periodo" />
+  </div>
+  <sv-tabla-paginada
+    etiqueta="Kardex"
+    vacio="No hay movimientos con esos filtros."
+    [columnas]="columnas"
+    [filas]="consulta.datos()?.movimientos?.items ?? []"
+    [total]="consulta.datos()?.movimientos?.total ?? 0"
+    [cargando]="consulta.cargando()"
+    [(pagina)]="pagina"
+  >
+    <ng-template svCelda="fecha" let-fila>{{ fechaHora(fila.registradoEn) }}</ng-template>
+    <ng-template svCelda="tipo" let-fila>
+      {{ nombreTipo(fila.tipo) }}
+      <span class="detalle">{{ detalle(fila) }}</span>
+    </ng-template>
+    <ng-template svCelda="producto" let-fila>
+      {{ fila.producto.nombre }}
+      <span class="detalle">{{ fila.producto.codigo }}</span>
+    </ng-template>
+    <ng-template svCelda="cantidad" let-fila>
+      <strong>{{ fila.cantidadBase | svCantidad: 'signo' }}</strong>
+    </ng-template>
+    <ng-template svCelda="saldo" let-fila>{{ fila.saldoBase | svCantidad }}</ng-template>
+    <ng-template svCelda="costo" let-fila>{{ fila.costoUnitario | svImporte }}</ng-template>
+  </sv-tabla-paginada>
+  <p class="sv-tenue">Cantidades, saldo y costo, en la unidad base de cada producto.</p>
+</section>

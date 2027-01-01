@@ -1,0 +1,13 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+p {
+  margin: 0;
+}
+input:not([type='checkbox']),
+select.sv-select {
+  width: 100%;
+  box-sizing: border-box;
+}

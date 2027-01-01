@@ -1,4 +1,4 @@
-// Datos de docs/v2/disenos (catalogo, precios-promociones y clientes), para las capturas y Lighthouse sin el stack (R567). Sin signos
+// Datos de docs/v2/disenos (catalogo, precios-promociones, clientes e inventario), para las capturas y Lighthouse sin el stack (R567). Sin signos
 // fuera de las fuentes propias (≥, ←): los dibujaría la del sistema, distinta en la CI.
 
 const id = (tipo: string, n: number) =>
@@ -90,13 +90,14 @@ const PRODUCTOS = (
     icbper: false,
     isc: null,
     codigoProductoSunat: null,
-    controlaLotes: false,
+    controlaLotes: i === 1,
     stockMinimo: '5',
     ubicacion: null,
     activo: true,
     version: 1,
     unidadBase: base,
     unidades: i === 0 ? [base, paquete] : [base],
+    existencias: (): object | null => EXISTENCIAS[i] ?? null,
     promocionVigente: (): object | null => PROMOCIONES[i === 0 ? 0 : i === 3 ? 1 : -1] ?? null,
   };
 });
@@ -227,6 +228,162 @@ const CLIENTES = (
   version: 1,
 }));
 
+const CENTRAL = { id: 'l0', nombre: 'Central · Lima' };
+const TIENDA = { id: 'l1', nombre: 'Tienda Centro' };
+
+/** Disponible, reservado y mínimo del diseño, en el orden de PRODUCTOS. */
+const EXISTENCIAS = (
+  [
+    ['118', '0', '40', 'OK'],
+    ['11', '0', '10', 'OK'],
+    ['3', '0', '20', 'BAJO'],
+    ['20', '4', '5', 'OK'],
+    ['0', '0', '30', 'AGOTADO'],
+    ['260', '24', '60', 'OK'],
+    ['7', '0', '10', 'BAJO'],
+  ] as const
+).map(([disponibleBase, reservadoBase, minimo, estado], i) => ({
+  producto: PRODUCTOS[i],
+  establecimiento: CENTRAL,
+  fisicoBase: String(Number(disponibleBase) + Number(reservadoBase)),
+  reservadoBase,
+  disponibleBase,
+  minimo,
+  estado,
+}));
+
+const lote = (
+  n: number,
+  codigo: string,
+  fechaVencimiento: string | null,
+  situacion: string,
+  fisicoBase: string,
+  activo = true,
+) => ({
+  id: id('4', n),
+  codigo,
+  producto: toner,
+  establecimiento: CENTRAL,
+  fechaIngreso: '2026-10-05',
+  fechaVencimiento,
+  situacion,
+  fisicoBase,
+  reservadoBase: '0',
+  orden: 1,
+  activo,
+  version: 2,
+});
+const LOTES = [
+  lote(1, 'TN-2024-11', '2026-11-30', 'VENCIDO', '1'),
+  lote(2, 'TN-2026-01', '2027-01-15', 'POR_VENCER', '4'),
+  lote(3, 'TN-2026-07', '2028-07-31', 'VIGENTE', '7'),
+  lote(4, 'TN-2026-09', null, 'VIGENTE', '0'),
+  lote(5, 'TN-2023-02', '2025-02-28', 'VENCIDO', '0', false),
+];
+
+/** Movimientos de hoy del diseño y una transferencia con guía. */
+const movimientos = (
+  n: number,
+  tipo: string,
+  cantidades: readonly (readonly [producto: number, cantidad: string, saldo: string])[],
+  establecimiento = CENTRAL,
+) =>
+  cantidades.map(([producto, cantidadBase, saldoBase], i) => ({
+    id: id('3', n * 100 + i + (establecimiento === CENTRAL ? 0 : 50)),
+    tipo,
+    producto: PRODUCTOS[producto],
+    establecimiento,
+    lote: producto === 1 ? LOTES[2] : null,
+    cantidadBase,
+    saldoBase,
+    costoUnitario: PRODUCTOS[producto]?.unidadBase.precio.valorUnitario,
+  }));
+const documento = (
+  n: number,
+  hora: string,
+  tipo: string,
+  detalle: {
+    readonly numero?: string;
+    readonly motivoCodigo?: string;
+    readonly destino?: typeof TIENDA;
+  },
+  propios: ReturnType<typeof movimientos>,
+) => ({
+  id: id('2', n),
+  tipo,
+  establecimiento: CENTRAL,
+  establecimientoDestino: detalle.destino ?? null,
+  motivoCodigo: detalle.motivoCodigo ?? null,
+  motivo: null,
+  referencia: detalle.numero ? { tipo, valor: String(n), numero: detalle.numero } : null,
+  creadoEn: `2026-12-22T${hora}:00-05:00`,
+  movimientos: propios,
+});
+const DOCUMENTOS = [
+  documento(
+    1,
+    '14:12',
+    'VENTA',
+    { numero: 'F001-00000412' },
+    movimientos(1, 'SALIDA_VENTA', [
+      [0, '-10', '118'],
+      [1, '-1', '11'],
+      [5, '-8', '284'],
+      [6, '-2', '7'],
+    ]),
+  ),
+  documento(
+    2,
+    '14:05',
+    'VENTA',
+    { numero: 'B001-00002087' },
+    movimientos(2, 'SALIDA_VENTA', [[3, '-1', '24']]),
+  ),
+  documento(
+    3,
+    '11:40',
+    'COMPRA',
+    { numero: 'F010-00000077' },
+    movimientos(3, 'INGRESO_COMPRA', [[5, '120', '292']]),
+  ),
+  documento(
+    4,
+    '09:15',
+    'AJUSTE',
+    { motivoCodigo: 'CONTEO' },
+    movimientos(4, 'AJUSTE', [[2, '-2', '3']]),
+  ),
+];
+const TRANSFERENCIAS = (
+  [
+    [1, '2026-12-22T10:30:00-05:00', 'Reposición', { estado: 'PENDIENTE' }],
+    [2, '2026-12-20T16:05:00-05:00', null, { estado: 'ACEPTADA', serie: 'T001', numero: '12' }],
+    [3, '2026-12-18T09:20:00-05:00', null, { estado: 'RECHAZADA', serie: 'T001', numero: '11' }],
+    [4, '2026-12-15T12:00:00-05:00', 'Traslado interno', null],
+  ] as const
+).map(([n, creadoEn, motivo, guia]) => ({
+  id: id('1', n),
+  origen: CENTRAL,
+  destino: TIENDA,
+  motivo,
+  guia,
+  creadoEn,
+  movimientos: [
+    ...movimientos(10 + n, 'TRANSFERENCIA_SALIDA', [[0, '-12', '118']]),
+    ...movimientos(10 + n, 'TRANSFERENCIA_INGRESO', [[0, '12', '12']], TIENDA),
+  ],
+}));
+
+const paginar = <T>(
+  todos: readonly T[],
+  { pagina, tamano }: Pick<Filtro, 'pagina' | 'tamano'>,
+) => ({
+  total: todos.length,
+  pagina,
+  tamano,
+  items: todos.slice(pagina * tamano, (pagina + 1) * tamano),
+});
+
 interface Filtro {
   readonly buscar?: string | null;
   readonly categoriaId?: string | null;
@@ -306,6 +463,85 @@ export const RAIZ = {
     RUC,
     tipoDocumento('7', 'PASAPORTE', null, 12),
   ],
+  inventario: ({ estado, categoriaId, buscar, ...filtro }: Filtro & { estado?: string | null }) =>
+    paginar(
+      EXISTENCIAS.filter(
+        ({ producto, estado: suyo }) =>
+          (!estado || estado === suyo) &&
+          (!categoriaId || producto?.categoria?.id === categoriaId) &&
+          contiene(`${producto?.nombre ?? ''} ${producto?.codigo ?? ''}`, buscar),
+      ),
+      filtro,
+    ),
+  conteosPorEstado: {
+    todos: EXISTENCIAS.length,
+    bajo: EXISTENCIAS.filter(({ estado }) => estado === 'BAJO').length,
+    agotado: EXISTENCIAS.filter(({ estado }) => estado === 'AGOTADO').length,
+  },
+  lotes: ({
+    productoId,
+    situacion,
+    activo,
+    ...filtro
+  }: Filtro & { productoId?: string | null; situacion?: string | null }) =>
+    paginar(
+      LOTES.filter(
+        (x) =>
+          (!productoId || x.producto?.id === productoId) &&
+          (!situacion || x.situacion === situacion) &&
+          (activo ?? x.activo) === x.activo,
+      ),
+      filtro,
+    ),
+  movimientos: ({
+    productoId,
+    tipo,
+    ...filtro
+  }: Filtro & { productoId?: string | null; tipo?: readonly string[] | null }) =>
+    paginar(
+      DOCUMENTOS.flatMap((d) =>
+        d.movimientos.map((m) => ({
+          ...m,
+          documento: d,
+          fechaNegocio: '2026-12-22',
+          registradoEn: d.creadoEn,
+        })),
+      ).filter(
+        (m) => (!productoId || m.producto?.id === productoId) && (!tipo || tipo.includes(m.tipo)),
+      ),
+      filtro,
+    ),
+  movimientosHoy: (filtro: Filtro) => paginar(DOCUMENTOS, filtro),
+  transferencias: ({ estadoGuia, ...filtro }: Filtro & { estadoGuia?: string | null }) =>
+    paginar(
+      TRANSFERENCIAS.filter(({ guia }) => !estadoGuia || guia?.estado === estadoGuia),
+      filtro,
+    ),
+  conteoInicial: {
+    establecimientos: [
+      {
+        establecimiento: CENTRAL,
+        cerrado: false,
+        cerradoEn: null,
+        contados: 5,
+        porContar: 1,
+        totalAvisos: 2,
+        avisos: [
+          { producto: silla, motivo: 'SIN_CONTAR' },
+          { producto: papel, motivo: 'MOVIDO_TRAS_CONTEO' },
+        ],
+      },
+      {
+        establecimiento: TIENDA,
+        cerrado: true,
+        cerradoEn: '2026-12-21T18:30:00-05:00',
+        contados: 7,
+        porContar: 0,
+        totalAvisos: 0,
+        avisos: [],
+      },
+    ],
+  },
   politicaDescuento: [
     ['empresa-owner', null],
     ['empresa-admin', null],

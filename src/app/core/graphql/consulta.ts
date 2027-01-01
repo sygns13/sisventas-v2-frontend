@@ -1,4 +1,4 @@
-import { computed, inject, linkedSignal, Signal } from '@angular/core';
+import { computed, inject, linkedSignal, signal, Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { CombinedGraphQLErrors, OperationVariables } from '@apollo/client';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
@@ -24,13 +24,18 @@ export function consultar<T, V extends OperationVariables>(
   variables: () => V | undefined,
 ): Consulta<T> {
   const apollo = inject(Apollo);
+  // No es `reload()`: con una lectura en curso no hace nada, y un aviso de cambio se perdería
+  const vez = signal(0);
   const recurso = rxResource({
-    params: variables,
+    params: () => {
+      const actuales = variables();
+      return actuales && { actuales, vez: vez() };
+    },
     stream: ({ params }) =>
       apollo
         .query<T, V>({
           query: typeof documento === 'function' ? documento() : documento,
-          variables: params,
+          variables: params.actuales,
           fetchPolicy: 'network-only',
           errorPolicy: 'all',
         })
@@ -57,7 +62,7 @@ export function consultar<T, V extends OperationVariables>(
     fallo: computed(() => recurso.status() === 'error'),
     codigos: computed(() => ultimo()?.codigos ?? []),
     recargar: () => {
-      recurso.reload();
+      vez.update((n) => n + 1);
     },
   };
 }

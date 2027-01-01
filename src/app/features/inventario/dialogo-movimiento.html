@@ -1,0 +1,79 @@
+<sv-dialogo-formulario
+  ancho="860px"
+  accion="Registrar"
+  [titulo]="inicial() ? 'Contar productos' : 'Registrar movimiento'"
+  [ocupado]="comando.ocupado()"
+  [(visible)]="visible"
+  (guardar)="guardar()"
+>
+  <ng-container [formGroup]="formulario">
+    <div class="sv-rejilla">
+      @if (!inicial()) {
+        <sv-campo etiqueta="Tipo">
+          <select class="sv-select" formControlName="tipo" (change)="cambiarTipo()">
+            <option value="RETIRO">Retiro</option>
+            <option value="INGRESO_LIBRE">Ingreso libre</option>
+            <option value="AJUSTE">Ajuste por conteo</option>
+            <option value="TRANSFERENCIA">Transferencia</option>
+          </select>
+        </sv-campo>
+      }
+      <sv-campo [etiqueta]="esTransferencia() ? 'Origen' : 'Almacén'">
+        <select class="sv-select" formControlName="establecimientoId" (change)="revisarDestino()">
+          @for (lugar of lugares(); track lugar.id) {
+            <option [value]="lugar.id">
+              {{ lugar.nombre }}{{ lugar.activo ? '' : ' (Inactivo)' }}
+            </option>
+          }
+        </select>
+      </sv-campo>
+      @if (esTransferencia()) {
+        <sv-campo etiqueta="Destino">
+          <select class="sv-select" formControlName="destinoId">
+            <option value="">Elige el destino</option>
+            @for (lugar of destinos(); track lugar.id) {
+              <option [value]="lugar.id">
+                {{ lugar.nombre }}{{ lugar.activo ? '' : ' (Inactivo)' }}
+              </option>
+            }
+          </select>
+        </sv-campo>
+      } @else {
+        <sv-campo etiqueta="Motivo">
+          <select class="sv-select" formControlName="motivoCodigo" (change)="revisarMotivo()">
+            <option value="">Elige el motivo</option>
+            @for (opcion of motivos(); track opcion[0]) {
+              <option [value]="opcion[0]">{{ opcion[1] }}</option>
+            }
+          </select>
+        </sv-campo>
+      }
+      <sv-campo etiqueta="Detalle" [opcional]="motivoCodigo() !== 'OTRO' || esTransferencia()">
+        <input pInputText formControlName="motivo" autocomplete="off" />
+      </sv-campo>
+    </div>
+    @for (linea of formulario.controls.lineas.controls; track linea) {
+      <sv-linea-movimiento
+        [linea]="linea"
+        [numero]="$index + 1"
+        [tipo]="tipo()"
+        [motivo]="motivoCodigo()"
+        [almacenId]="almacenId()"
+        [quitable]="formulario.controls.lineas.length > 1"
+        (quitar)="formulario.controls.lineas.removeAt($index)"
+      />
+    }
+    <div>
+      <button pButton type="button" severity="secondary" (click)="agregar()">
+        Agregar producto
+      </button>
+    </div>
+    @if (esTransferencia()) {
+      <sv-datos-guia [guia]="formulario.controls.guia" />
+    }
+  </ng-container>
+  <sv-resumen-problema
+    [problema]="comando.rechazo()?.problema ?? null"
+    [sueltos]="comando.rechazo()?.sueltos ?? []"
+  />
+</sv-dialogo-formulario>

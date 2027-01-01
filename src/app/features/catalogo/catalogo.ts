@@ -13,6 +13,7 @@ import { consultar } from '../../core/graphql/consulta';
 import { Permisos } from '../../core/sesion/permisos';
 import { Catalogo_ListadoDocument, Catalogo_ListadoQuery } from '../../graphql/catalogo.generated';
 import { Buscador } from '../../ui/buscador';
+import { CantidadPipe } from '../../ui/cantidad.pipe';
 import { ChipEstado } from '../../ui/chip-estado';
 import { EncabezadoPagina } from '../../ui/encabezado-pagina';
 import { FalloCarga } from '../../ui/fallo-carga';
@@ -24,13 +25,14 @@ import { SECCIONES_CATALOGO } from './secciones';
 
 type Fila = Catalogo_ListadoQuery['productos']['items'][number];
 
-/** Catálogo (04-catalogo §7): listado y detalle del producto elegido. Existencias: con 07 (14 T8). */
+/** Catálogo (04-catalogo §7): listado y detalle del producto elegido. Con Inventario, su stock en el establecimiento en uso. */
 @Component({
   selector: 'sv-catalogo',
   imports: [
     RouterLink,
     ButtonDirective,
     Buscador,
+    CantidadPipe,
     Celda,
     ChipEstado,
     EncabezadoPagina,
@@ -47,12 +49,19 @@ export class Catalogo {
   private readonly contexto = inject(Contexto);
   protected readonly puedeEditar = inject(Permisos).puede('catalogo:editar');
   protected readonly secciones = SECCIONES_CATALOGO;
-  protected readonly columnas: readonly Columna[] = [
-    { clave: 'producto', titulo: 'Producto', ancho: '46%' },
-    { clave: 'categoria', titulo: 'Categoría', ancho: '20%' },
-    { clave: 'unidad', titulo: 'Unidad', ancho: '16%' },
+  /** Con el módulo apagado no se muestra stock (R640), y sin establecimiento no se sabe cuál. */
+  protected readonly almacenId = computed(() =>
+    this.contexto.tieneModulo('inventario') ? this.contexto.establecimiento()?.id : undefined,
+  );
+  protected readonly verInventario =
+    this.contexto.tieneModulo('inventario') && inject(Permisos).puede('inventario:leer');
+  protected readonly columnas = computed<readonly Columna[]>(() => [
+    { clave: 'producto', titulo: 'Producto', ancho: '40%' },
+    { clave: 'categoria', titulo: 'Categoría' },
+    { clave: 'unidad', titulo: 'Unidad' },
     { clave: 'precio', titulo: 'Precio lista', numerica: true },
-  ];
+    ...(this.almacenId() ? [{ clave: 'stock', titulo: 'Stock', numerica: true }] : []),
+  ]);
 
   protected readonly busqueda = signal('');
   protected readonly categoria = signal('');
@@ -66,6 +75,8 @@ export class Catalogo {
     categoriaId: this.categoria() || null,
     activo: ACTIVO[this.estado()],
     establecimientoId: this.contexto.establecimiento()?.id ?? null,
+    almacenId: this.almacenId() ?? '',
+    conStock: !!this.almacenId(),
     pagina: this.pagina(),
   }));
   protected readonly filas = computed(() => this.consulta.datos()?.productos.items ?? []);

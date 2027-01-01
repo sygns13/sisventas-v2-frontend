@@ -1,0 +1,69 @@
+<ng-container [formGroup]="guia()">
+  @if (disponible) {
+    <label class="sv-casilla">
+      <input type="checkbox" formControlName="requerida" (change)="ajustar()" />
+      Emitir guía de remisión
+    </label>
+  } @else {
+    <p class="sv-tenue">
+      Sin guía de remisión: tu empresa no tiene activa la facturación electrónica.
+    </p>
+  }
+  @if (pedida()) {
+    <div class="sv-rejilla" formGroupName="datosTraslado">
+      <sv-campo etiqueta="Inicio del traslado">
+        <input pInputText type="date" formControlName="fechaInicio" />
+      </sv-campo>
+      <sv-campo etiqueta="Transporte">
+        <select class="sv-select" formControlName="modalidad" (change)="ajustar()">
+          <option value="02">Privado, con vehículo propio</option>
+          <option value="01">Público, con un transportista</option>
+        </select>
+      </sv-campo>
+      <sv-campo etiqueta="Peso bruto">
+        <sv-campo-numerico tipo="cantidad" mayorQueCero formControlName="pesoBrutoTotal" />
+      </sv-campo>
+      <sv-campo etiqueta="Unidad de peso">
+        <select class="sv-select" formControlName="unidadPeso">
+          <option value="KGM">Kilogramos</option>
+          <option value="TNE">Toneladas</option>
+        </select>
+      </sv-campo>
+      @if (publico()) {
+        <ng-container formGroupName="transportista">
+          <sv-campo etiqueta="RUC del transportista">
+            <input pInputText inputmode="numeric" formControlName="ruc" autocomplete="off" />
+          </sv-campo>
+          <sv-campo etiqueta="Razón social">
+            <input pInputText formControlName="razonSocial" autocomplete="off" />
+          </sv-campo>
+        </ng-container>
+      } @else {
+        <sv-campo formGroupName="vehiculo" etiqueta="Placa">
+          <input pInputText formControlName="placa" autocomplete="off" />
+        </sv-campo>
+        <ng-container formGroupName="conductor">
+          <sv-campo etiqueta="Documento del conductor">
+            <select class="sv-select" formControlName="tipoDocumento" (change)="revisarNumero()">
+              @for (tipo of tipos(); track tipo.codigo) {
+                <option [value]="tipo.codigo">{{ tipo.abreviatura }}</option>
+              }
+            </select>
+          </sv-campo>
+          <sv-campo etiqueta="Número de documento">
+            <input pInputText formControlName="numeroDocumento" autocomplete="off" />
+          </sv-campo>
+          <sv-campo etiqueta="Nombres">
+            <input pInputText formControlName="nombres" autocomplete="off" />
+          </sv-campo>
+          <sv-campo etiqueta="Apellidos">
+            <input pInputText formControlName="apellidos" autocomplete="off" />
+          </sv-campo>
+          <sv-campo etiqueta="Licencia de conducir">
+            <input pInputText formControlName="licencia" autocomplete="off" />
+          </sv-campo>
+        </ng-container>
+      }
+    </div>
+  }
+</ng-container>
