@@ -1,0 +1,24 @@
+# Avance del conteo inicial (H-INV-09); null si el inventario no está INICIALIZANDO.
+query Inventario_Conteo {
+  conteoInicial {
+    establecimientos {
+      establecimiento {
+        id
+        nombre
+      }
+      cerrado
+      cerradoEn
+      contados
+      porContar
+      totalAvisos
+      avisos {
+        motivo
+        producto {
+          id
+          codigo
+          nombre
+        }
+      }
+    }
+  }
+}

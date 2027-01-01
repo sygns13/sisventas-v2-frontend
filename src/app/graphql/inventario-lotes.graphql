@@ -1,0 +1,39 @@
+# Lotes de un almacén (07-inventario §7); el diálogo del orden de salida pide los activos de un producto.
+query Inventario_Lotes(
+  $establecimientoId: ID!
+  $productoId: ID
+  $situacion: SituacionLote
+  $activo: Boolean
+  $conStock: Boolean = false
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  lotes(
+    establecimientoId: $establecimientoId
+    productoId: $productoId
+    situacion: $situacion
+    activo: $activo
+    conStock: $conStock
+    pagina: $pagina
+    tamano: $tamano
+  ) {
+    total
+    items {
+      id
+      codigo
+      producto {
+        id
+        codigo
+        nombre
+      }
+      fechaIngreso
+      fechaVencimiento
+      situacion
+      fisicoBase
+      reservadoBase
+      orden
+      activo
+      version
+    }
+  }
+}

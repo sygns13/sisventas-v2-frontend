@@ -86,6 +86,12 @@ export const routes: Routes = [
         data: { permiso: 'clientes:leer' } satisfies Acceso,
         loadComponent: () => import('./features/clientes/clientes').then((m) => m.Clientes),
       },
+      {
+        path: 'inventario',
+        data: { permiso: 'inventario:leer', modulo: 'inventario' } satisfies Acceso,
+        loadChildren: () =>
+          import('./features/inventario/inventario.routes').then((m) => m.rutasInventario),
+      },
       enConstruccion('configuracion/modulos', 'Módulos', 'Configuración', {
         permiso: 'organizacion:configurar',
       }),

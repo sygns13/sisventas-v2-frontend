@@ -80,7 +80,9 @@ tasks:
     env:
       SV_E2E_URL: 'https://app.{{default "sisventas.localhost" .SV_DOMINIO}}'
     # Dos a la vez: el borde limita los logins por IP
-    cmds: ['npx playwright test --project=app --project=stack --workers=2 {{.CLI_ARGS}}']
+    cmds:
+      - npx playwright test --project=app --project=stack --workers=2 --pass-with-no-tests {{.CLI_ARGS}}
+      - npx playwright test --project=inventario --pass-with-no-tests {{.CLI_ARGS}}
 
   logs:
     interactive: true

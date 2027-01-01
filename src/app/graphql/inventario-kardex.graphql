@@ -1,0 +1,47 @@
+# Kardex de un almacén (07-inventario §7). Costos: null sin inventario:costos.
+query Inventario_Kardex(
+  $establecimientoId: ID!
+  $productoId: ID
+  $tipo: [TipoMovimiento!]
+  $desde: Date
+  $hasta: Date
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  movimientos(
+    establecimientoId: $establecimientoId
+    productoId: $productoId
+    tipo: $tipo
+    desde: $desde
+    hasta: $hasta
+    pagina: $pagina
+    tamano: $tamano
+  ) {
+    total
+    items {
+      id
+      tipo
+      registradoEn
+      producto {
+        id
+        codigo
+        nombre
+      }
+      lote {
+        id
+        codigo
+      }
+      cantidadBase
+      saldoBase
+      costoUnitario
+      documento {
+        id
+        motivoCodigo
+        motivo
+        referencia {
+          numero
+        }
+      }
+    }
+  }
+}

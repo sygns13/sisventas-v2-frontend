@@ -1,0 +1,63 @@
+<fieldset [formGroup]="linea()">
+  <legend>Producto {{ numero() }}</legend>
+  <sv-campo class="producto" etiqueta="Producto">
+    <sv-selector formControlName="productoId" [buscar]="opciones.productos" />
+  </sv-campo>
+  <sv-campo etiqueta="Unidad">
+    <select class="sv-select" formControlName="productoUnidadId">
+      @for (unidad of unidades(); track unidad.id) {
+        <option [value]="unidad.id">{{ unidad.unidadMedida.nombre }}</option>
+      }
+    </select>
+  </sv-campo>
+  <sv-campo [etiqueta]="tipo() === 'AJUSTE' ? 'Cantidad contada' : 'Cantidad'" [ayuda]="ayuda()">
+    <sv-campo-numerico
+      tipo="cantidad"
+      [mayorQueCero]="tipo() !== 'AJUSTE'"
+      formControlName="cantidad"
+    />
+  </sv-campo>
+  @if (conLotes()) {
+    <sv-campo class="producto" etiqueta="Lote">
+      <select class="sv-select" formControlName="loteId">
+        <option value="">
+          {{ exigeLote() ? 'Elige un lote' : 'Automático, por orden de salida' }}
+        </option>
+        @if (tipo() === 'INGRESO_LIBRE') {
+          <option [value]="nuevo">Lote nuevo</option>
+        }
+        @for (lote of lotes(); track lote.id) {
+          <option [value]="lote.id">{{ lote.texto }}</option>
+        }
+      </select>
+    </sv-campo>
+    @if (tipo() === 'INGRESO_LIBRE' && loteId() === nuevo) {
+      <ng-container formGroupName="loteNuevo">
+        <sv-campo etiqueta="Código del lote">
+          <input pInputText formControlName="codigo" autocomplete="off" />
+        </sv-campo>
+        <sv-campo etiqueta="Vence" opcional>
+          <input pInputText type="date" formControlName="fechaVencimiento" />
+        </sv-campo>
+      </ng-container>
+    }
+  }
+  @if (tipo() === 'INGRESO_LIBRE') {
+    <sv-campo etiqueta="Costo" opcional ayuda="Por esa unidad, sin IGV.">
+      <sv-campo-numerico [decimales]="6" formControlName="costoUnitario" />
+    </sv-campo>
+  }
+  @if (quitable()) {
+    <button
+      type="button"
+      class="quitar"
+      [attr.aria-label]="'Quitar producto ' + numero()"
+      (click)="quitar.emit()"
+    >
+      ×
+    </button>
+  }
+</fieldset>
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}

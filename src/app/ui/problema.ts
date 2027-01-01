@@ -8,6 +8,8 @@ export interface Problema {
   readonly errors?: Readonly<Record<string, readonly string[]>>;
   /** Clientes: el que ya tiene ese documento (R372). */
   readonly clienteId?: string;
+  /** Inventario: productos por revisar antes de cerrar el conteo inicial (R641). */
+  readonly totalAvisos?: number;
 }
 
 /**

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const REPO = 'sygns13/sisventas-v2-contratos';
-const SERVICIOS = ['catalogo', 'clientes', 'organizacion', 'precios'];
+const SERVICIOS = ['catalogo', 'clientes', 'inventario', 'organizacion', 'precios'];
 const PERMISOS = 'permisos/roles.v1.json';
 const LOCK = 'contratos.lock';
 const sha256 = (datos) => createHash('sha256').update(datos).digest('hex');

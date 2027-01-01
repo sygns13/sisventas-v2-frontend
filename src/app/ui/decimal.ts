@@ -77,6 +77,11 @@ export function restarDecimales(a: string, b: string): string | null {
   return desescalar(x - y);
 }
 
+/** Suma exacta; lo que no es un decimal no cuenta. */
+export function sumarDecimales(valores: readonly string[]): string {
+  return desescalar(valores.reduce((suma, valor) => suma + (escalar(valor) ?? 0n), 0n));
+}
+
 function desescalar(valor: bigint): string {
   const digitos = (valor < 0n ? -valor : valor).toString().padStart(ESCALA + 1, '0');
   const fraccion = digitos.slice(-ESCALA).replace(/0+$/, '');

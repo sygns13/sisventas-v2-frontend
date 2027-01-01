@@ -1,0 +1,104 @@
+# Lo que comparten las pantallas de Inventario (07-inventario §7): su estado y los establecimientos, también los inactivos,
+# de los que se puede sacar el stock que quedó (R175).
+query Inventario_Contexto {
+  estadoInventario
+  establecimientos {
+    id
+    nombre
+    activo
+  }
+}
+
+# Stock por producto de un almacén, con los conteos de sus filtros.
+query Inventario_Listado(
+  $establecimientoId: ID!
+  $estado: EstadoStock
+  $categoriaId: ID
+  $marcaId: ID
+  $buscar: String
+  $pagina: Int = 0
+  $tamano: Int = 20
+) {
+  inventario(
+    establecimientoId: $establecimientoId
+    estado: $estado
+    categoriaId: $categoriaId
+    marcaId: $marcaId
+    buscar: $buscar
+    pagina: $pagina
+    tamano: $tamano
+  ) {
+    total
+    items {
+      producto {
+        id
+        codigo
+        nombre
+      }
+      disponibleBase
+      reservadoBase
+      minimo
+      estado
+    }
+  }
+  conteosPorEstado(establecimientoId: $establecimientoId) {
+    todos
+    bajo
+    agotado
+  }
+  categorias(activo: true, tamano: 100) {
+    items {
+      id
+      nombre
+    }
+  }
+  marcas(activo: true, tamano: 100) {
+    items {
+      id
+      nombre
+    }
+  }
+}
+
+# Panel "Movimientos de hoy".
+query Inventario_Hoy($establecimientoId: ID!, $tamano: Int = 10) {
+  movimientosHoy(establecimientoId: $establecimientoId, tamano: $tamano) {
+    total
+    items {
+      id
+      tipo
+      motivoCodigo
+      establecimiento {
+        id
+        nombre
+      }
+      establecimientoDestino {
+        id
+        nombre
+      }
+      referencia {
+        numero
+      }
+      creadoEn
+      movimientos {
+        id
+        tipo
+        cantidadBase
+        establecimiento {
+          id
+        }
+        producto {
+          id
+          nombre
+        }
+      }
+    }
+  }
+}
+
+# Solo avisa que cambió el stock del almacén: la pantalla vuelve a consultar (R551).
+subscription Inventario_Stock($establecimientoId: ID!) {
+  stockActualizado(establecimientoId: $establecimientoId) {
+    establecimientoId
+  }
+}

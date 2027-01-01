@@ -1,0 +1,51 @@
+# Una línea de "Registrar movimiento": unidades del producto, su stock y sus lotes. Inactivos: un ingreso los reactiva (R603).
+query Inventario_Producto($productoId: ID!, $establecimientoId: ID!) {
+  producto(id: $productoId) {
+    id
+    controlaLotes
+    unidades {
+      id
+      factor
+      esBase
+      unidadMedida {
+        id
+        nombre
+        abreviatura
+      }
+    }
+    existencias(establecimientoId: $establecimientoId) {
+      fisicoBase
+      disponibleBase
+    }
+  }
+  activos: lotes(
+    productoId: $productoId
+    establecimientoId: $establecimientoId
+    activo: true
+    tamano: 100
+  ) {
+    items {
+      ...LoteElegible
+    }
+  }
+  inactivos: lotes(
+    productoId: $productoId
+    establecimientoId: $establecimientoId
+    activo: false
+    tamano: 100
+  ) {
+    items {
+      ...LoteElegible
+    }
+  }
+}
+
+fragment LoteElegible on Lote {
+  id
+  codigo
+  fechaVencimiento
+  situacion
+  activo
+  fisicoBase
+  reservadoBase
+}

@@ -30,7 +30,10 @@ export interface Opciones {
   /** Roles del usuario en cada empresa. */
   readonly empresas?: Readonly<Record<string, readonly string[]>>;
   readonly establecimientos?: readonly string[];
+  /** Los que la empresa tiene y el usuario no; `activo` no indicado = true. */
+  readonly otros?: readonly { readonly nombre: string; readonly activo?: boolean }[];
   readonly apagados?: readonly string[];
+  readonly estadoInventario?: 'ACTIVO' | 'INICIALIZANDO';
 }
 
 export interface Peticion {
@@ -49,7 +52,9 @@ export function crearSimulador(opciones: Opciones = {}) {
   const {
     empresas = { 'Empresa Demo S.A.C.': ['empresa-owner'] },
     establecimientos = ['Tienda Centro'],
+    otros = [],
     apagados = [],
+    estadoInventario = 'ACTIVO',
   } = opciones;
   const nombres = Object.keys(empresas);
   let activa = nombres.length === 1 ? nombres[0] : undefined;
@@ -142,7 +147,11 @@ export function crearSimulador(opciones: Opciones = {}) {
       promociones: encendido('promociones'),
       facturacionElectronica: encendido('facturacionElectronica'),
     },
-    establecimientos: establecimientos.map((nombre, i) => ({ id: `l${i}`, nombre, activo: true })),
+    estadoInventario,
+    conteoInicial: estadoInventario === 'INICIALIZANDO' ? RAIZ.conteoInicial : null,
+    establecimientos: [...establecimientos.map((nombre) => ({ nombre })), ...otros].map(
+      (local, i) => ({ activo: true, ...local, id: `l${i}` }),
+    ),
     misEstablecimientos: establecimientos.map((nombre, i) => ({
       id: `l${i}`,
       nombre,

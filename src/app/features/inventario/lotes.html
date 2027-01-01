@@ -1,0 +1,119 @@
+<sv-encabezado-pagina area="Inventario" titulo="Lotes">
+  <div class="sv-filtros"><sv-selector-almacen /></div>
+</sv-encabezado-pagina>
+<sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema
+  [problema]="cambio.rechazo()?.problema ?? orden.comando.rechazo()?.problema ?? null"
+  [sueltos]="cambio.rechazo()?.sueltos ?? []"
+/>
+<section class="sv-panel" aria-label="Lotes">
+  <div class="sv-filtros">
+    <sv-campo class="elegir" etiqueta="Producto">
+      <sv-selector ejemplo="Todos" [formControl]="filtroProducto" [buscar]="opciones.productos" />
+    </sv-campo>
+    <label
+      >Vencimiento
+      <select #sit class="sv-select" (change)="situacion.set($any(sit.value))">
+        <option value="">Todos</option>
+        <option value="POR_VENCER">Por vencer</option>
+        <option value="VENCIDO">Vencidos</option>
+        <option value="VIGENTE">Vigentes</option>
+      </select>
+    </label>
+    <label
+      >Estado
+      <select #est class="sv-select" (change)="estado.set($any(est.value))">
+        <option value="activos">Activos</option>
+        <option value="inactivos">Inactivos</option>
+        <option value="todos">Todos</option>
+      </select>
+    </label>
+  </div>
+  <sv-tabla-paginada
+    etiqueta="Lotes"
+    vacio="No hay lotes con esos filtros."
+    [columnas]="columnas()"
+    [filas]="consulta.datos()?.lotes?.items ?? []"
+    [total]="consulta.datos()?.lotes?.total ?? 0"
+    [cargando]="consulta.cargando()"
+    [(pagina)]="pagina"
+  >
+    <ng-template svCelda="lote" let-fila>
+      <strong>{{ fila.codigo }}</strong>
+      <span class="detalle">Ingresó {{ fecha(fila.fechaIngreso) }}</span>
+    </ng-template>
+    <ng-template svCelda="producto" let-fila>
+      {{ fila.producto.nombre }}
+      <span class="detalle">{{ fila.producto.codigo }}</span>
+    </ng-template>
+    <ng-template svCelda="vence" let-fila>{{ fecha(fila.fechaVencimiento) || '—' }}</ng-template>
+    <ng-template svCelda="fisico" let-fila>{{ fila.fisicoBase | svCantidad }}</ng-template>
+    <ng-template svCelda="reservado" let-fila>{{ fila.reservadoBase | svCantidad }}</ng-template>
+    <ng-template svCelda="situacion" let-fila>
+      @if (fila.activo) {
+        <sv-chip-estado [texto]="chip(fila.situacion).texto" [tipo]="chip(fila.situacion).tipo" />
+      } @else {
+        <sv-chip-estado texto="Inactivo" />
+      }
+    </ng-template>
+    <ng-template svCelda="acciones" let-fila>
+      <div class="acciones">
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [attr.aria-label]="'Editar ' + fila.codigo"
+          (click)="editar(fila)"
+        >
+          Editar
+        </button>
+        @if (fila.activo) {
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [attr.aria-label]="'Ordenar los lotes de ' + fila.producto.nombre"
+            (click)="cambio.rechazo.set(null); orden.abrir(fila.producto, almacenes.elegidoId())"
+          >
+            Ordenar
+          </button>
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            [attr.aria-label]="'Desactivar ' + fila.codigo"
+            [disabled]="cambio.ocupado()"
+            (click)="desactivar(fila)"
+          >
+            Desactivar
+          </button>
+        }
+      </div>
+    </ng-template>
+  </sv-tabla-paginada>
+</section>
+
+<sv-orden-lotes #orden (guardado)="consulta.recargar()" />
+<sv-dialogo-formulario
+  titulo="Editar lote"
+  [ocupado]="edicion.ocupado()"
+  [(visible)]="visible"
+  (guardar)="guardar()"
+>
+  <ng-container [formGroup]="formulario">
+    <sv-campo etiqueta="Código">
+      <input pInputText formControlName="codigo" autocomplete="off" />
+    </sv-campo>
+    <sv-campo etiqueta="Vence" opcional>
+      <input pInputText type="date" formControlName="fechaVencimiento" />
+    </sv-campo>
+  </ng-container>
+  <sv-resumen-problema
+    [problema]="edicion.rechazo()?.problema ?? null"
+    [sueltos]="edicion.rechazo()?.sueltos ?? []"
+  />
+</sv-dialogo-formulario>

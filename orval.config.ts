@@ -1,7 +1,7 @@
 import { defineConfig } from 'orval';
 
 // Clientes REST de los comandos (ADR-003) desde contratos/openapi. Un servicio Angular por tag.
-const servicios = ['catalogo', 'clientes', 'organizacion', 'precios'];
+const servicios = ['catalogo', 'clientes', 'inventario', 'organizacion', 'precios'];
 
 export default defineConfig(
   Object.fromEntries(

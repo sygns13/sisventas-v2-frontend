@@ -1,0 +1,111 @@
+<sv-encabezado-pagina area="Inventario" titulo="Conteo inicial" />
+<sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
+
+@if (consulta.fallo()) {
+  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+}
+<sv-resumen-problema
+  [problema]="cierre.rechazo()?.problema ?? null"
+  [sueltos]="cierre.rechazo()?.sueltos ?? []"
+/>
+@if (consulta.datos()?.conteoInicial) {
+  <section class="sv-panel" aria-label="Avance del conteo">
+    <p class="sv-tenue">
+      Cuenta el stock de cada establecimiento y finaliza su conteo. Al finalizar el último, las
+      ventas vuelven a descontar stock.
+    </p>
+    <sv-tabla-paginada
+      etiqueta="Avance del conteo"
+      [columnas]="columnas()"
+      [filas]="avances()"
+      [cargando]="consulta.cargando()"
+    >
+      <ng-template svCelda="establecimiento" let-fila>
+        <strong>{{ fila.establecimiento.nombre }}</strong>
+      </ng-template>
+      <ng-template svCelda="estado" let-fila>
+        @if (fila.cerrado) {
+          <sv-chip-estado texto="Finalizado" tipo="ok" />
+          <span class="detalle">{{ fila.cerradoEn ? fechaHora(fila.cerradoEn) : '' }}</span>
+        } @else {
+          <sv-chip-estado texto="En curso" tipo="proceso" />
+        }
+      </ng-template>
+      <ng-template svCelda="acciones" let-fila>
+        @if (almacenes.esMio(fila.establecimiento.id)) {
+          <div class="acciones">
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [attr.aria-label]="'Contar en ' + fila.establecimiento.nombre"
+              (click)="
+                dialogo.abrir({
+                  tipo: 'AJUSTE',
+                  almacenId: fila.establecimiento.id,
+                  inicial: true,
+                })
+              "
+            >
+              Contar
+            </button>
+            <button
+              pButton
+              type="button"
+              [attr.aria-label]="'Finalizar conteo de ' + fila.establecimiento.nombre"
+              [disabled]="cierre.ocupado()"
+              (click)="finalizar(fila.establecimiento.id)"
+            >
+              Finalizar conteo
+            </button>
+          </div>
+        }
+      </ng-template>
+    </sv-tabla-paginada>
+  </section>
+
+  @for (avance of conAvisos(); track avance.establecimiento.id) {
+    <section class="sv-panel" [attr.aria-label]="'Por revisar en ' + avance.establecimiento.nombre">
+      <h2>Por revisar en {{ avance.establecimiento.nombre }}: {{ avance.totalAvisos }}</h2>
+      <ul>
+        @for (aviso of avance.avisos.slice(0, lote); track $index) {
+          <li>
+            {{ aviso.producto.nombre }}
+            <span class="detalle">{{ aviso.producto.codigo }} · {{ motivo[aviso.motivo] }}</span>
+          </li>
+        }
+      </ul>
+      @if (avance.totalAvisos > lote) {
+        <p class="sv-tenue">
+          Se muestran los primeros {{ lote }}; al contarlos, aparecen los demás.
+        </p>
+      }
+      @if (almacenes.puedeMover() && almacenes.esMio(avance.establecimiento.id)) {
+        <div>
+          <button pButton type="button" severity="secondary" (click)="recontar(avance, dialogo)">
+            Contar estos productos
+          </button>
+        </div>
+      }
+    </section>
+  }
+} @else if (consulta.datos()) {
+  <section class="sv-panel" aria-label="Sin conteo en curso">
+    <p>No hay un conteo inicial en curso. <a routerLink="/inventario">Ver el stock</a></p>
+  </section>
+}
+
+<sv-dialogo-movimiento #dialogo (registrado)="consulta.recargar()" />
+<sv-dialogo-formulario
+  titulo="Hay productos por revisar"
+  accion="Finalizar de todos modos"
+  [ocupado]="cierre.ocupado()"
+  [visible]="porConfirmar() !== null"
+  (visibleChange)="$event || porConfirmar.set(null)"
+  (guardar)="finalizar(porConfirmar()?.id ?? '', true)"
+>
+  <p>
+    Quedan {{ porConfirmar()?.total }} por contar o que se movieron después de contarlos. Si
+    finalizas ahora, se queda el stock que figura en el sistema.
+  </p>
+</sv-dialogo-formulario>

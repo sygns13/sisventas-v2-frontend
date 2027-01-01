@@ -33,7 +33,7 @@
     <sv-tabla-paginada
       etiqueta="Productos"
       vacio="No hay productos con esos filtros."
-      [columnas]="columnas"
+      [columnas]="columnas()"
       [filas]="filas()"
       [total]="consulta.datos()?.productos?.total ?? 0"
       [cargando]="consulta.cargando()"
@@ -53,6 +53,9 @@
       <ng-template svCelda="categoria" let-fila>{{ fila.categoria.nombre }}</ng-template>
       <ng-template svCelda="unidad" let-fila>{{ fila.unidadBase.unidadMedida.nombre }}</ng-template>
       <ng-template svCelda="precio" let-fila>{{ precioLista(fila) | svImporte }}</ng-template>
+      <ng-template svCelda="stock" let-fila>{{
+        fila.existencias?.disponibleBase ?? '0' | svCantidad
+      }}</ng-template>
     </sv-tabla-paginada>
   </section>
 
@@ -93,9 +96,20 @@
           [tipo]="p.promocionVigente ? 'descuento' : 'neutro'"
         />
       </div>
-      <a pButton [routerLink]="['/catalogo/productos', p.id]">{{
-        puedeEditar ? 'Editar producto' : 'Ver producto'
-      }}</a>
+      <div class="acciones">
+        <a pButton [routerLink]="['/catalogo/productos', p.id]">{{
+          puedeEditar ? 'Editar producto' : 'Ver producto'
+        }}</a>
+        @if (verInventario) {
+          <a
+            pButton
+            severity="secondary"
+            routerLink="/inventario"
+            [queryParams]="{ buscar: p.codigo }"
+            >Ver en inventario</a
+          >
+        }
+      </div>
     </aside>
   }
 </div>

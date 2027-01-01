@@ -7,9 +7,10 @@ import { APIRequestContext, expect, Page, request } from '@playwright/test';
 const DOMINIO = process.env.SV_DOMINIO ?? 'sisventas.localhost';
 export const IDP = `https://auth.${DOMINIO}`;
 export const EMPRESA_A = '01938f00-0000-7000-8000-00000000e00a';
+export const EMPRESA_B = '01938f00-0000-7000-8000-00000000e00b';
 export const RUC_A = '20999999991';
 
-function variable(nombre: string): string {
+export function variable(nombre: string): string {
   const valor = process.env[nombre];
   if (!valor) throw new Error(`falta ${nombre}: usa \`task e2e\``);
   return valor;
@@ -113,10 +114,10 @@ export async function configurarTotp(page: Page): Promise<void> {
   await page.locator('#saveTOTPBtn').click();
 }
 
-/** SQL en la base local de organizacion, como superusuario: solo datos de la empresa sintética A. */
-export function sql(sentencias: string): string {
+/** SQL en una base local, como superusuario: solo datos de las empresas sintéticas A y B. */
+export function sql(sentencias: string, base = 'organizacion'): string {
   const contenedor = process.env.SV_E2E_POSTGRES ?? 'sisventas-v2-postgres-1';
-  const args = ['exec', '-i', contenedor, 'psql', '-U', 'postgres', '-d', 'organizacion'];
+  const args = ['exec', '-i', contenedor, 'psql', '-U', 'postgres', '-d', base];
   return execFileSync('docker', [...args, '-v', 'ON_ERROR_STOP=1', '-qtA1'], {
     input: sentencias,
     encoding: 'utf8',
