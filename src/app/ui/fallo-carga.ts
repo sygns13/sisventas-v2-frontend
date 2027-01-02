@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ButtonDirective } from 'primeng/button';
 
 /** Una lectura falló: se avisa y se puede repetir, sin perder la pantalla. */
@@ -7,7 +7,7 @@ import { ButtonDirective } from 'primeng/button';
   imports: [ButtonDirective],
   template: `
     <div role="alert">
-      <span>No se pudieron cargar los datos. Revisa tu conexión.</span>
+      <span>{{ mensaje() ?? 'No se pudieron cargar los datos. Revisa tu conexión.' }}</span>
       <button pButton type="button" severity="secondary" (click)="reintentar.emit()">
         Reintentar
       </button>
@@ -30,5 +30,7 @@ import { ButtonDirective } from 'primeng/button';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FalloCarga {
+  /** El del servicio, si dijo por qué. */
+  readonly mensaje = input<string>();
   readonly reintentar = output();
 }

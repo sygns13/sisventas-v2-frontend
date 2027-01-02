@@ -15,7 +15,7 @@
   </p>
 }
 @if (consulta.fallo() || hoy.fallo()) {
-  <sv-fallo-carga (reintentar)="recargar()" />
+  <sv-fallo-carga [mensaje]="consulta.prohibido() ?? hoy.prohibido()" (reintentar)="recargar()" />
 }
 <div class="columnas">
   <section class="sv-panel" aria-labelledby="sv-stock">

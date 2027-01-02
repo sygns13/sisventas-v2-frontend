@@ -12,6 +12,8 @@ export interface Consulta<T> {
   readonly fallo: Signal<boolean>;
   /** `extensions.code` de los errores parciales (p. ej. SIN_PRECIO), con datos o sin ellos. */
   readonly codigos: Signal<readonly string[]>;
+  /** Falló porque el servicio no lo permite (FORBIDDEN): su mensaje. */
+  readonly prohibido: Signal<string | undefined>;
   recargar(): void;
 }
 
@@ -61,6 +63,12 @@ export function consultar<T, V extends OperationVariables>(
     cargando: recurso.isLoading,
     fallo: computed(() => recurso.status() === 'error'),
     codigos: computed(() => ultimo()?.codigos ?? []),
+    prohibido: computed(() => {
+      const causa = recurso.error()?.cause;
+      return CombinedGraphQLErrors.is(causa)
+        ? causa.errors.find((e) => e.extensions?.['code'] === 'FORBIDDEN')?.message
+        : undefined;
+    }),
     recargar: () => {
       vez.update((n) => n + 1);
     },

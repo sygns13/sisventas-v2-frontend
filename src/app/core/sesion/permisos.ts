@@ -27,6 +27,9 @@ export class Permisos {
       .join(', '),
   );
 
+  /** Sin establecimientos asignados, Reportes lee todos; los demás roles, ninguno (07-inventario H-INV-11). */
+  readonly leeTodos = computed(() => this.roles().includes('reportes-lectura'));
+
   puede(permiso: string): boolean {
     return this.concedidos().has(permiso);
   }

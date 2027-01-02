@@ -124,6 +124,12 @@ export function sql(sentencias: string, base = 'organizacion'): string {
   }).trim();
 }
 
+/** Pide a Organización el snapshot de una empresa: lo que aquí se cambia por SQL no publica eventos. */
+export function pedirSnapshot(empresa: string): void {
+  const contenedor = process.env.SV_E2E_INVENTARIO ?? 'sisventas-v2-inventario-1';
+  execFileSync('docker', ['exec', contenedor, '/inventario', 'replicas', '-tenant', empresa]);
+}
+
 export const borrarEmpresaA = ['usuario_establecimientos', 'usuarios_empresa', 'establecimientos']
   .concat('modulos_empresa')
   .map((tabla) => `DELETE FROM ${tabla} WHERE tenant_id = '${EMPRESA_A}';`)

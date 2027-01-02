@@ -10,14 +10,20 @@ import { Almacenes } from './almacenes';
     @if (almacenes.fallo()) {
       <sv-fallo-carga (reintentar)="almacenes.recargar()" />
     }
-    <label
-      >Almacén
-      <select #almacen class="sv-select" (change)="almacenes.elegidoId.set(almacen.value)">
-        @for (a of almacenes.visibles(); track a.id) {
-          <option [value]="a.id" [selected]="a.id === almacenes.elegidoId()">{{ a.nombre }}</option>
-        }
-      </select>
-    </label>
+    @if (almacenes.sinAsignar()) {
+      <p role="status">Sin establecimiento asignado. Pídeselo al administrador de tu empresa.</p>
+    } @else {
+      <label
+        >Almacén
+        <select #almacen class="sv-select" (change)="almacenes.elegidoId.set(almacen.value)">
+          @for (a of almacenes.visibles(); track a.id) {
+            <option [value]="a.id" [selected]="a.id === almacenes.elegidoId()">
+              {{ a.nombre }}
+            </option>
+          }
+        </select>
+      </label>
+    }
   `,
   styles: `
     :host {
