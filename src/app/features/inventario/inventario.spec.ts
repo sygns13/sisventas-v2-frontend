@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { CombinedGraphQLErrors } from '@apollo/client';
 import { of, throwError } from 'rxjs';
 import { ConteoInicialService } from '@api/inventario/conteo-inicial/conteo-inicial.service';
 import { LotesService } from '@api/inventario/lotes/lotes.service';
@@ -124,13 +126,46 @@ it('el stock es el del establecimiento en uso y se relee una vez por grupo de av
   });
 });
 
-it('sin establecimientos asignados se ven todos los activos, solo para leer', async () => {
-  const { raiz } = await abrir(Inventario, [], { establecimientos: [] });
+it('sin establecimientos asignados, solo Reportes los ve todos, para leer', async () => {
+  const { raiz } = await abrir(Inventario, [], { establecimientos: [], leeTodos: true });
   const almacenes = [
     ...(raiz.querySelector('sv-selector-almacen')?.querySelectorAll('option') ?? []),
   ];
   expect(almacenes.map((o) => o.textContent.trim())).toEqual(['Central', 'Tienda']);
   expect(raiz.textContent).not.toContain('Registrar movimiento');
+});
+
+it('sin establecimientos asignados, los demás roles ven un aviso y no se consulta nada', async () => {
+  const pantalla = await abrir(Inventario, [], { establecimientos: [] });
+  const { raiz } = pantalla;
+  expect(raiz.querySelector('sv-selector-almacen')?.textContent).toContain(
+    'Sin establecimiento asignado',
+  );
+  expect(raiz.querySelector('sv-selector-almacen option')).toBeNull();
+  expect(raiz.textContent).not.toContain('Registrar movimiento');
+  expect(lecturas(pantalla, 'Inventario_Listado')).toHaveLength(0);
+  expect(lecturas(pantalla, 'Inventario_Hoy')).toHaveLength(0);
+});
+
+it('si el servicio no permite el almacén, se ve su mensaje en la pantalla y en la línea', async () => {
+  const message = 'No tiene asignado ese establecimiento.';
+  const prohibido = new CombinedGraphQLErrors({
+    data: null,
+    errors: [{ message, extensions: { code: 'FORBIDDEN' } }],
+  });
+  const quitado = await abrir(Inventario, [], {
+    datos: { ...DATOS, Inventario_Listado: prohibido },
+  });
+  expect(quitado.raiz.querySelector('sv-fallo-carga')?.textContent).toContain(message);
+
+  TestBed.resetTestingModule();
+  const { pulsar } = await abrir(ConteoInicial, [], {
+    datos: { ...DATOS, Inventario_Producto: prohibido },
+  });
+  await pulsar('Contar estos productos');
+  expect(document.querySelector('sv-linea-movimiento sv-fallo-carga')?.textContent).toContain(
+    message,
+  );
 });
 
 it('un conteo se reintenta con la misma clave y un rechazo del servidor va a su línea', async () => {

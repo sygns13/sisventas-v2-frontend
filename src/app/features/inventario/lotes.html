@@ -4,7 +4,7 @@
 <sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
 
 @if (consulta.fallo()) {
-  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+  <sv-fallo-carga [mensaje]="consulta.prohibido()" (reintentar)="consulta.recargar()" />
 }
 <sv-resumen-problema
   [problema]="cambio.rechazo()?.problema ?? orden.comando.rechazo()?.problema ?? null"

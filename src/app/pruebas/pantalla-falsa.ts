@@ -1,6 +1,7 @@
 import { inputBinding, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { CombinedGraphQLErrors } from '@apollo/client';
 import { Apollo } from 'apollo-angular';
 import { Observable, of, Subject } from 'rxjs';
 import { Contexto } from '../core/contexto/contexto';
@@ -16,7 +17,7 @@ interface Consulta {
 
 type Lectura = (variables: Consulta['variables']) => object;
 
-/** Respuesta de cada operación, por su nombre: datos o una `Lectura`. */
+/** Respuesta de cada operación, por su nombre: datos, una `Lectura` o los errores con los que falla. */
 export type Datos = Readonly<Record<string, unknown>>;
 
 /** Una pantalla con sus lecturas y permisos simulados; los comandos REST van en `servicios`. */
@@ -26,21 +27,25 @@ export async function abrirPantalla<T>(
     datos,
     servicios = [],
     permisos = ['catalogo:editar', 'precios:editar', 'clientes:editar', 'clientes:credito'],
+    leeTodos = false,
     entradas = {},
     establecimientos = [],
   }: {
     readonly datos: Datos;
     readonly servicios?: readonly (Type<unknown> | { provide: unknown; useValue: unknown })[];
     readonly permisos?: readonly string[];
+    /** Con el rol Reportes. */
+    readonly leeTodos?: boolean;
     readonly entradas?: Readonly<Record<string, unknown>>;
     /** Los del usuario; el primero es el que está en uso. */
     readonly establecimientos?: readonly { readonly id: string; readonly nombre: string }[];
   },
 ) {
-  const consultas = vi.fn(({ query, variables }: Consulta): Observable<{ data: unknown }> => {
+  const consultas = vi.fn(({ query, variables }: Consulta): Observable<object> => {
     const nombre = query.definitions[0]?.name?.value ?? '';
     const respuesta = datos[nombre];
     if (!respuesta) throw new Error(`sin datos para ${nombre}`);
+    if (CombinedGraphQLErrors.is(respuesta)) return of({ data: undefined, error: respuesta });
     return of({
       data: typeof respuesta === 'function' ? (respuesta as Lectura)(variables) : respuesta,
     });
@@ -52,7 +57,10 @@ export async function abrirPantalla<T>(
       provideRouter([]),
       { provide: Apollo, useValue: { query: consultas, subscribe: () => avisos } },
       { provide: Suscripciones, useValue: { reconectado: new Subject<void>() } },
-      { provide: Permisos, useValue: { puede: (p: string) => permisos.includes(p) } },
+      {
+        provide: Permisos,
+        useValue: { puede: (p: string) => permisos.includes(p), leeTodos: () => leeTodos },
+      },
       {
         provide: Contexto,
         useValue: {

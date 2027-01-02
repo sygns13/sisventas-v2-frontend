@@ -11,7 +11,7 @@
 <sv-secciones etiqueta="Inventario" [secciones]="almacenes.secciones()" />
 
 @if (consulta.fallo()) {
-  <sv-fallo-carga (reintentar)="consulta.recargar()" />
+  <sv-fallo-carga [mensaje]="consulta.prohibido()" (reintentar)="consulta.recargar()" />
 }
 <section class="sv-panel" aria-label="Transferencias">
   <div class="sv-filtros">

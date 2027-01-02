@@ -13,7 +13,7 @@ export interface Almacen {
 
 /**
  * Almacén que muestran las pantallas de Inventario: empieza en el establecimiento en uso y no lo cambia. Cada usuario ve y
- * mueve los suyos (IDN-R6); quien no tiene ninguno (reportes) ve todos, solo para leer. Lo comparte el área (rutas).
+ * mueve los suyos (H-INV-11); sin ninguno, solo Reportes ve todos, para leer. Lo comparte el área (rutas).
  */
 @Injectable()
 export class Almacenes {
@@ -30,9 +30,15 @@ export class Almacenes {
     this.contexto.establecimientos().map(({ id, nombre }) => ({ id, nombre, activo: true })),
   );
   readonly visibles = computed<readonly Almacen[]>(() =>
-    this.asignados().length > 0 ? this.asignados() : this.todos().filter(({ activo }) => activo),
+    this.asignados().length === 0 && this.permisos.leeTodos()
+      ? this.todos().filter(({ activo }) => activo)
+      : this.asignados(),
   );
-  /** De un inactivo solo sale o entra stock por transferencia (R175, R176). */
+  readonly sinAsignar = computed(() => this.asignados().length === 0 && !this.permisos.leeTodos());
+  /**
+   * De un inactivo solo sale o entra stock por transferencia (R175, R176). Van todos: `misEstablecimientos` no trae los
+   * inactivos del usuario, y el servicio rechaza los ajenos.
+   */
   readonly origenes = computed<readonly Almacen[]>(() => [
     ...this.visibles(),
     ...this.todos().filter(({ activo }) => !activo),

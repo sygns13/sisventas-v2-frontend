@@ -1,11 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { APIRequestContext, Browser, expect, Page, request, test } from '@playwright/test';
-import { EMPRESA_B, escribirClave, idDe, preparar, sql } from './keycloak';
+import { EMPRESA_B, escribirClave, idDe, pedirSnapshot, preparar, sql } from './keycloak';
 import { publicar, uuid7 } from './nats';
 
 // Inventario contra el stack, con la empresa B de la semilla: la prueba enciende sus módulos, crea dos almacenes y un producto con
 // lotes, y al terminar deja el stock en 0, lo da todo de baja y devuelve los módulos a como estaban (como la e2e de inventario).
 
+const ADMIN = 'admin-b@b.test';
 const ALMACENERO = 'almacen-b@b.test';
 const marca = `E2E-SPA-${randomUUID().slice(0, 8).toUpperCase()}`;
 const DE_B = `tenant_id = '${EMPRESA_B}'`;
@@ -55,10 +56,10 @@ async function crear<T extends { id: string }>(ruta: string, data: object): Prom
 async function abrirAdmin(browser: Browser, baseURL: string): Promise<APIRequestContext> {
   const contexto = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
   const page = await contexto.newPage();
-  const clave = await preparar('admin-b@b.test');
+  const clave = await preparar(ADMIN);
   const consulta = page.waitForRequest('**/graphql');
   await page.goto('/');
-  await escribirClave(page, 'admin-b@b.test', clave);
+  await escribirClave(page, ADMIN, clave);
   const Authorization = (await consulta).headers().authorization ?? '';
   await contexto.close();
   return request.newContext({
@@ -124,17 +125,41 @@ async function vaciar(): Promise<void> {
   }
 }
 
-/** El almacenero solo existe en el IdP: aquí, con los dos almacenes de la prueba asignados. */
-async function asignarAlmacenero(): Promise<void> {
-  const id = await idDe(ALMACENERO);
-  const borrar = `DELETE FROM usuario_establecimientos WHERE ${DE_B} AND usuario_id = '${id}';
-    DELETE FROM usuarios_empresa WHERE ${DE_B} AND id = '${id}';`;
-  limpieza.push(() => sql(borrar));
+/**
+ * Los usuarios solo existen en el IdP: aquí, el administrador con todos los establecimientos y el almacenero con los dos de la
+ * prueba, que Inventario exige (07-inventario H-INV-11). La versión sale de la hora: mayor que la que dejó otra corrida.
+ */
+async function asignarEstablecimientos(): Promise<void> {
+  const [idAdmin, id] = [await idDe(ADMIN), await idDe(ALMACENERO)];
+  const ids = `('${idAdmin}', '${id}')`;
+  const borrar = `DELETE FROM usuario_establecimientos WHERE ${DE_B} AND usuario_id IN ${ids};
+    DELETE FROM usuarios_empresa WHERE ${DE_B} AND id IN ${ids};`;
+  // Un inventario anterior a 07-inventario T11 no tiene esas réplicas ni las exige
+  const conUsuarios = inventario(`SELECT to_regclass('r_usuarios') IS NOT NULL`) === 't';
+  limpieza.push(() => {
+    sql(borrar);
+    if (conUsuarios) {
+      inventario(`DELETE FROM r_usuario_establecimientos WHERE ${DE_B} AND usuario_id IN ${ids};
+        DELETE FROM r_usuarios WHERE ${DE_B} AND usuario_id IN ${ids};`);
+    }
+  });
+  const version = '(extract(epoch FROM now()) - 1700000000)::integer';
   sql(`${borrar}
-    INSERT INTO usuarios_empresa (id, tenant_id, email, nombres, apellidos, roles, todos_establecimientos, estado)
-      VALUES ('${id}', '${EMPRESA_B}', '${ALMACENERO}', 'E2E', 'SPA', '{almacenero}', false, 'ACTIVO');
+    INSERT INTO usuarios_empresa
+      (id, tenant_id, email, nombres, apellidos, roles, todos_establecimientos, estado, version)
+      VALUES ('${idAdmin}', '${EMPRESA_B}', '${ADMIN}', 'E2E', 'SPA', '{empresa-admin}', true, 'ACTIVO', ${version}),
+             ('${id}', '${EMPRESA_B}', '${ALMACENERO}', 'E2E', 'SPA', '{almacenero}', false, 'ACTIVO', ${version});
     INSERT INTO usuario_establecimientos
       VALUES ('${EMPRESA_B}', '${id}', '${origen}'), ('${EMPRESA_B}', '${id}', '${destino}');`);
+  if (!conUsuarios) return;
+  pedirSnapshot(EMPRESA_B);
+  await expect
+    .poll(() =>
+      inventario(
+        `SELECT count(*) FROM r_usuario_establecimientos WHERE establecimiento_id IN ('${origen}', '${destino}')`,
+      ),
+    )
+    .toBe('2');
 }
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -174,7 +199,7 @@ test.beforeAll(async ({ browser }, { project }) => {
   });
   producto = creado.id;
   unidad = creado.unidades[0]?.id ?? '';
-  await asignarAlmacenero();
+  await asignarEstablecimientos();
   await expect
     .poll(() =>
       inventario(
